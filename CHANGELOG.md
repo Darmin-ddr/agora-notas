@@ -5,6 +5,12 @@ Historial de cambios de Ágora · notas. La app muestra este mismo archivo en su
 <!-- Formato: cada versión empieza con «## X.Y.Z — AAAA-MM-DD» y sigue con una lista de «- ».
      Añade las versiones nuevas arriba y sube el mismo número en js/version.js. -->
 
+## 1.1.0 — 2026-12-08
+
+- **Comprobación de los puntos** antes de calificar: si las preguntas no suman la nota sobre la que se califica la prueba (por ejemplo, 9 puntos en una prueba sobre 10), aparece un aviso con un botón para ajustarlo. Se compara con 2 decimales, así que tres preguntas de 3,333 cuentan como 10.
+- Al pulsar **Calificar**, si la prueba no tiene grupos o preguntas, o si los puntos no cuadran, se avisa antes. Se puede ajustar, volver a la prueba o calificar igualmente. Las preguntas sin criterio se avisan solo en la prueba.
+- En **Resultados** salen siempre **todos los criterios** de la materia. Los que aún no aparecen en ninguna prueba se ven atenuados y con «–», y se listan debajo de la tabla (en la nota final, como aviso). No cuentan en la nota.
+
 ## 1.0.0 — 2026-12-08
 
 - Primera versión, gemela de *Carnet de notes* (la app de Francés), para el departamento de Filosofía.
