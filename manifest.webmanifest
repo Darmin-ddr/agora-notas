@@ -1,0 +1,17 @@
+{
+  "name": "Ágora · notas",
+  "short_name": "Ágora",
+  "description": "Filosofía, Historia de la Filosofía, Psicología y Valores: diseña pruebas, asigna criterios de evaluación y calcula las notas por criterio, evaluación y curso.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f7fb",
+  "theme_color": "#1d5c63",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

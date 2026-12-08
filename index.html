@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Ágora · notas</title>
+  <meta name="description" content="Diseña pruebas, asigna criterios de evaluación y calcula las notas por criterio, evaluación y curso.">
+  <meta name="theme-color" content="#1d5c63">
+  <link rel="manifest" href="manifest.webmanifest?v=__BUILD__">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Ágora">
+  <link rel="stylesheet" href="css/app.css?v=__BUILD__">
+  <script src="js/tema.js?v=__BUILD__"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="tricolore" aria-hidden="true"><span></span><span></span><span></span></div>
+    <div class="top-inner">
+      <div class="brand">
+        <img src="icons/icon.svg" alt="" width="32" height="32">
+        <div>
+          <h1>Ágora · notas <button class="verbtn" id="ver-btn" type="button" data-act="novedades" title="Ver las novedades" hidden></button></h1>
+          <p class="sub" id="backup-badge"></p>
+        </div>
+      </div>
+      <button class="btn primary sm installbtn" id="install-btn" type="button" data-act="instalar" title="Instalar como aplicación: icono propio, funciona sin conexión y protege los datos" aria-label="Instalar como aplicación" hidden><span class="ico" aria-hidden="true">⤓</span><span class="txt">Instalar</span></button>
+      <button class="themebtn lockbtn" id="lock-btn" type="button" data-act="bloquear" title="Bloquear (pedirá la contraseña)" aria-label="Bloquear" hidden>🔒</button>
+      <button class="themebtn" id="theme-btn" type="button" aria-label="Cambiar tema">◐</button>
+      <nav class="tabs" id="tabs">
+        <button data-tab="pruebas">Pruebas</button>
+        <button data-tab="calificar">Calificar</button>
+        <button data-tab="resultados">Resultados</button>
+        <button data-tab="config">Ajustes</button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="app"></main>
+
+  <div id="toast" class="toast" hidden></div>
+  <div id="modal" class="modal" hidden></div>
+  <div id="popover" class="popover" role="dialog" aria-label="Criterios de evaluación" hidden></div>
+
+  <script src="js/version.js?v=__BUILD__"></script>
+  <script src="js/curriculo.js?v=__BUILD__"></script>
+  <script src="js/cifrado.js?v=__BUILD__"></script>
+  <script src="js/xlsx.js?v=__BUILD__"></script>
+  <script src="js/app.js?v=__BUILD__"></script>
+  <script src="js/pwa.js?v=__BUILD__"></script>
+</body>
+</html>
