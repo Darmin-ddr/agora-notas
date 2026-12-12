@@ -479,3 +479,22 @@ table.grid thead th.nocrit { font-style: italic; font-weight: 400; color: var(--
 .expl-t tr.off td { color: var(--ink-3); font-weight: 400; }
 .expl-calc { margin: 10px 0 0; padding: 8px 10px; background: var(--bleu-soft); border-radius: 8px; font-size: .85rem; line-height: 1.5; }
 .expl-calc b { color: var(--bleu); font-size: .95rem; }
+
+/* ---------- Cálculo por materia: criterios o pruebas, pesos o porcentajes (1.4.0) ---------- */
+.calcbox { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 10px 0 4px; background: var(--card); }
+.calcbox h3 { margin: 0 0 4px; }
+.calcbox .radio-list.sub { margin: 4px 0 0 26px; padding-left: 12px; border-left: 2px solid var(--line); }
+.pcts { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; margin-top: 10px; }
+.pcttable { border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; }
+.pcttable.bad { border-color: color-mix(in srgb, var(--ambre) 55%, transparent); background: var(--ambre-soft); }
+.pcttable h4 { margin: 0; font-size: .9rem; }
+.pcttable > .row.between { margin-bottom: 4px; font-size: .85rem; font-weight: 700; }
+.pcttable table { width: 100%; border-collapse: collapse; }
+.pcttable td { padding: 3px 0; border-bottom: 1px solid var(--line); font-size: .88rem; vertical-align: middle; }
+.pcttable td .muted.small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pcttable td.pct { width: 92px; text-align: right; white-space: nowrap; }
+.pcttable td.pct input { width: 64px; text-align: right; }
+.ctable.sinpeso th:nth-child(3) { width: 40px; }
+table.grid thead th.prueba { max-width: 140px; white-space: normal; line-height: 1.2; }
+table.grid thead th.prueba small { display: block; font-weight: 400; color: var(--ink-3); }
+table.grid thead th.dim { font-weight: 400; color: var(--ink-3); }

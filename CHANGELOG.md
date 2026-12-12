@@ -5,6 +5,16 @@ Historial de cambios de Ágora · notas. La app muestra este mismo archivo en su
 <!-- Formato: cada versión empieza con «## X.Y.Z — AAAA-MM-DD» y sigue con una lista de «- ».
      Añade las versiones nuevas arriba y sube el mismo número en js/version.js. -->
 
+## 1.4.0 — 2026-12-12
+
+- **Cada materia elige cómo se calcula la nota de la evaluación** (*Ajustes → Criterios*):
+  - **Por criterios**, como hasta ahora, con un **peso** para cada criterio o con un **porcentaje de cada criterio en cada evaluación** (por ejemplo, 5,55 % / 8,33 % / 11,11 % como en la programación).
+  - **Por pruebas**: cada prueba cuenta un **porcentaje** de la evaluación (examen 40 %, trabajo 20 %…). Es lo que se hace en muchas hojas de cálculo: la nota es la suma de lo que aporta cada prueba. Los criterios se siguen calculando y se ven en Resultados.
+- **Los porcentajes tienen que sumar 100 %.** Mientras falte alguno o no cuadren, esa evaluación (y la final) no se calcula y Resultados dice por qué, con un botón para arreglarlo. Así no se cuela una nota mal hecha, como un 3 % que en realidad era un 3,75 % y daba notas por encima de 10.
+- Botones **«Todos por igual»** y **«Ajustar a 100 %»** (mantiene las proporciones) para repartir los porcentajes de cada evaluación. También se pueden cambiar sobre la marcha, por ejemplo para quitar peso a un examen que salió mal.
+- En las materias por pruebas, **Resultados muestra una columna por prueba** con su porcentaje, y la ficha del alumno y el Excel exportado también.
+- Lo que ya tenías **no cambia**: todas las materias siguen calculándose por criterios con sus pesos hasta que elijas otra cosa.
+
 ## 1.3.1 — 2026-12-12
 
 - **Criterios revisados** uno a uno contra los documentos oficiales de Aragón: todos coinciden. Se corrige una errata en el criterio **1.2 de Valores Cívicos y Éticos** («afectivo-sexual»). Si no habías cambiado su redacción, se actualiza sola.
