@@ -5,6 +5,12 @@ Historial de cambios de Ágora · notas. La app muestra este mismo archivo en su
 <!-- Formato: cada versión empieza con «## X.Y.Z — AAAA-MM-DD» y sigue con una lista de «- ».
      Añade las versiones nuevas arriba y sube el mismo número en js/version.js. -->
 
+## 1.5.0 — 2026-12-12
+
+- **Ajustar a mano el boletín de un alumno**: en Resultados, pulsa su nota del boletín y elige otra (por ejemplo, subir un 9,70 a 10), con un motivo si quieres. Queda marcada con ✎ y la nota calculada se sigue viendo. Si la final usa la nota del boletín de cada evaluación, cuenta la ajustada. Se quita eligiendo «Calculada».
+- **Término de la calificación** junto al número del boletín: IN, SU, BI, NT, SB (Insuficiente 1-4, Suficiente 5, Bien 6, Notable 7-8, Sobresaliente 9-10, como en el Real Decreto 217/2022). Activado de serie en ESO; se cambia por materia en *Ajustes → Criterios*.
+- El **Excel exportado** añade la columna *Calificación* (si la materia usa términos) y *Ajuste manual* con la nota calculada y el motivo.
+
 ## 1.4.0 — 2026-12-12
 
 - **Cada materia elige cómo se calcula la nota de la evaluación** (*Ajustes → Criterios*):

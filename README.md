@@ -39,7 +39,8 @@ Lo pesado de evaluar por criterios no es poner la nota de un examen, sino saber 
 - **Pesos** para cada prueba y cada evaluación (por defecto, todos pesan igual).
 - **Dos formas de sacar la nota final**: media de las tres evaluaciones o evaluación continua con todos los criterios del curso.
 - **Nota del boletín** con la regla que elijas, distinta para cada evaluación y para la final: redondear (desde ,50), académico (desde ,75), truncar, siempre hacia arriba o desde el decimal que quieras. A la final puede pasar la nota exacta de cada evaluación o la del boletín.
-- **Pulsa una nota** en Resultados para ver de dónde sale, con la cuenta hecha.
+- **Pulsa una nota** en Resultados para ver de dónde sale, con la cuenta hecha. Pulsando el boletín de un alumno se puede **ajustar a mano**, con su motivo (queda marcado ✎).
+- **Término de la calificación** (IN, SU, BI, NT, SB) junto al boletín, de serie en ESO.
 - **Importar alumnos** desde una plantilla Excel o pegando una lista.
 - **Exportar a Excel** las notas de cada grupo por evaluación, la final, las notas de cada prueba y los criterios usados.
 - **Contraseña opcional** que cifra los datos y las copias, con bloqueo automático.
@@ -77,7 +78,7 @@ La app muestra un botón **Instalar** arriba mientras no esté instalada (y las 
   - *Por pruebas*: media de las notas de las pruebas (sobre 10), ponderada por su porcentaje en la evaluación. Si el alumno no tiene nota en una prueba, su porcentaje se reparte entre las demás.
   - Con porcentajes, la evaluación no se calcula hasta que estén todos y sumen 100 %.
 - **Nota final** = media ponderada de las evaluaciones (con su nota exacta o la de su boletín, a elegir), o bien (evaluación continua, solo en materias por criterios) la misma cuenta con todas las pruebas del curso.
-- **Boletín** = la nota con 2 decimales pasada a entero con la regla de su evaluación o de la final (nunca baja de 1).
+- **Boletín** = la nota con 2 decimales pasada a entero con la regla de su evaluación o de la final (nunca baja de 1), salvo que se haya ajustado a mano. En ESO, con su término: IN (1-4), SU (5), BI (6), NT (7-8), SB (9-10).
 
 ## Fuente de los criterios
 

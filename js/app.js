@@ -13,7 +13,7 @@
   function marcosOficiales() {
     return CURRICULOS.map((c) => ({
       id: c.id, nombre: c.nombre, region: c.region, cursos: c.cursos, oficial: true,
-      calc: calcNorm(),
+      calc: Object.assign(calcNorm(), { terminos: esESO(c) }),
       comps: JSON.parse(JSON.stringify(c.comps || {})),
       criterios: c.criterios.map((x) => ({ code: x.code, desc: x.desc, peso: 1 }))
     }));
@@ -81,7 +81,11 @@
     // Añadir conjuntos oficiales nuevos que hayan aparecido en una actualización
     marcosOficiales().forEach((m) => { if (!s.marcos.some((x) => x.id === m.id)) s.marcos.push(m); });
     // Cómo se calcula cada materia (1.4.0): por defecto, como antes (criterios con peso relativo)
-    s.marcos.forEach((m) => (m.calc = calcNorm(m.calc)));
+    s.marcos.forEach((m) => {
+      const t = m.calc && m.calc.terminos;
+      m.calc = calcNorm(m.calc);
+      if (t == null) m.calc.terminos = esESO(m); // 1.5.0: términos por defecto en ESO
+    });
     // Textos oficiales corregidos: se actualizan solo si el usuario no los había concretado
     const anteriores = self.CURRICULOS_ANTERIORES || {};
     s.marcos.forEach((m) => {
@@ -223,9 +227,12 @@
     return {
       base: c.base === 'pruebas' ? 'pruebas' : 'criterios',
       pesoCrit: c.pesoCrit === 'porcentaje' ? 'porcentaje' : 'relativo',
-      pctCrit: { 1: pct[1] || {}, 2: pct[2] || {}, 3: pct[3] || {} }
+      pctCrit: { 1: pct[1] || {}, 2: pct[2] || {}, 3: pct[3] || {} },
+      terminos: c.terminos === true // IN/SU/BI/NT/SB junto al boletín
     };
   }
+  // Materia de ESO (sus cursos no son de Bachillerato): por defecto, con términos
+  const esESO = (m) => !!(m && (m.cursos || []).length && !(m.cursos || []).some((c) => /B$/.test(c)));
   const calcDe = (m) => (m && m.calc) || calcNorm();
   const porPruebas = (m) => calcDe(m).base === 'pruebas';
   const porPctCrit = (m) => calcDe(m).base === 'criterios' && calcDe(m).pesoCrit === 'porcentaje';
@@ -331,6 +338,34 @@
     return Math.min(10, Math.max(1, out));
   }
   const boletin = (n, ev) => aplicarRegla(n, reglaDe(ev));
+
+  /* Ajuste manual del boletín de un alumno (a.ajustes[ev] = { nota, motivo }, ev 1-3 o 'F'):
+   * manda sobre el calculado mientras haya nota que redondear. */
+  const ajusteDe = (a, ev) => (a && a.ajustes && a.ajustes[ev]) || null;
+  function boletinDe(a, n, ev) {
+    if (n == null) return null;
+    const aj = ajusteDe(a, ev);
+    return aj ? aj.nota : boletin(n, ev);
+  }
+  // Término de la calificación (RD 217/2022, art. 31.2): IN 1-4 · SU 5 · BI 6 · NT 7-8 · SB 9-10
+  function termino(b) {
+    if (b == null) return '';
+    if (b < 5) return 'IN';
+    if (b < 6) return 'SU';
+    if (b < 7) return 'BI';
+    if (b < 9) return 'NT';
+    return 'SB';
+  }
+  const TERMINO_LARGO = { IN: 'Insuficiente', SU: 'Suficiente', BI: 'Bien', NT: 'Notable', SB: 'Sobresaliente' };
+  const conTerminos = (m) => !!(m && m.calc && m.calc.terminos);
+  const bolTxt = (b, m) => (b == null ? '' : conTerminos(m) ? `${b} ${termino(b)}` : String(b));
+  // Celda del boletín en Resultados (marcada si está ajustada a mano)
+  function tdBoletin(a, n, ev, marco, d) {
+    if (n == null) return '<td class="tot"></td>';
+    const aj = ajusteDe(a, ev);
+    const titulo = aj ? `Ajustado a mano (calculado: ${boletin(n, ev)})${aj.motivo ? ': ' + aj.motivo : ''}` : '';
+    return `<td class="tot${aj ? ' ajustado' : ''}"${aj ? ` title="${esc(titulo)}"` : ''}>${nbtn(bolTxt(boletinDe(a, n, ev), marco) + (aj ? ' ✎' : ''), d)}</td>`;
+  }
   const umbralTxt = (u) => String(Math.round(Number(u) * 100)).padStart(2, '0');
   function nombreRegla(regla) {
     if (regla.modo === 'personal') return `Personalizado (desde 0,${umbralTxt(regla.umbral)})`;
@@ -507,6 +542,7 @@
 
   function finalResult(alumnoId, grupoId) {
     const marco = marcoDeGrupo(grupoById(grupoId));
+    const alumno = grupoById(grupoId)?.alumnos.find((x) => x.id === alumnoId);
     const evs = {};
     EVALS.forEach((e) => (evs[e] = evalResult(alumnoId, grupoId, e)));
     const bloqueadas = EVALS.filter((e) => evs[e].bloqueo);
@@ -521,7 +557,7 @@
     let sum = 0, w = 0;
     EVALS.forEach((e) => {
       // A la final pasa la nota exacta de cada evaluación o la de su boletín, según Ajustes
-      const n = S.settings.arrastre === 'boletin' ? boletin(evs[e].nota, e) : evs[e].nota;
+      const n = S.settings.arrastre === 'boletin' ? boletinDe(alumno, evs[e].nota, e) : evs[e].nota;
       const peso = Number(S.settings.evalWeights[e]);
       if (n == null || !(peso > 0)) return;
       sum += n * peso;
@@ -967,13 +1003,13 @@
       ${ps.map((p) => { const x = r.pruebas.find((y) => y.prueba === p); return x ? `<td class="${gradeClass(x.nota)}">${nbtn(fmt(x.nota), { k: 'prueba', a: a.id, p: p.id })}</td>` : '<td class="vacio" title="Sin nota: no cuenta">–</td>'; }).join('')}
       ${all.map((c) => { const v = r.crits[c]?.nota; return v == null ? tdVacio(evaluado.has(c)) : `<td class="${pp ? 'dim' : gradeClass(v)}">${nbtn(fmt(v), { k: 'crit', a: a.id, ev, c })}</td>`; }).join('')}
       <td class="tot ${gradeClass(r.nota)}">${bloqueo ? '<span class="g-fail" title="Revisa los porcentajes">!</span>' : nbtn(fmt(r.nota), { k: 'ev', a: a.id, ev })}</td>
-      <td class="tot">${bloqueo ? '' : nbtn(boletin(r.nota, ev), { k: 'bol', a: a.id, ev })}</td></tr>`).join('');
+      ${bloqueo ? '<td class="tot"></td>' : tdBoletin(a, r.nota, ev, marco, { k: 'bol', a: a.id, ev })}</tr>`).join('');
     const avg = (vals) => { vals = vals.filter((v) => v != null); return vals.length ? fmt(vals.reduce((s, v) => s + v, 0) / vals.length) : ''; };
     const foot = `<tr><td class="name">Media del grupo</td>${ps.map((p) => `<td>${avg(res.map((x) => x.r.pruebas.find((y) => y.prueba === p)?.nota))}</td>`).join('')}${all.map((c) => evaluado.has(c) ? `<td${pp ? ' class="dim"' : ''}>${avg(res.map((x) => x.r.crits[c]?.nota))}</td>` : tdVacio(false)).join('')}<td>${avg(res.map((x) => x.r.nota))}</td><td></td></tr>`;
     return `${bloqueo ? avisoBloqueo(marco, bloqueo.texto) : ''}
       <div class="gridwrap"><table class="grid"><thead>${head}</thead><tbody>${rows}</tbody><tfoot>${foot}</tfoot></table></div>
       ${critsSinEvaluar(all.filter((c) => !evaluado.has(c)), false)}
-      <p class="small muted" style="margin-top:8px">${nPruebas} prueba(s) en esta evaluación · ${pp ? 'Nota: media de las pruebas según su porcentaje (los criterios, como información)' : porPctCrit(marco) ? 'Nota: media de los criterios según su porcentaje' : 'Nota: media de los criterios'} · Boletín: ${esc(nombreRegla(reglaDe(ev)).toLowerCase())} · Pulsa una nota para ver de dónde sale, o un nombre para ver su ficha.</p>`;
+      <p class="small muted" style="margin-top:8px">${nPruebas} prueba(s) en esta evaluación · ${pp ? 'Nota: media de las pruebas según su porcentaje (los criterios, como información)' : porPctCrit(marco) ? 'Nota: media de los criterios según su porcentaje' : 'Nota: media de los criterios'} · Boletín: ${esc(nombreRegla(reglaDe(ev)).toLowerCase())} · Pulsa una nota para ver de dónde sale (y el boletín, para ajustarlo a mano ✎), o un nombre para ver su ficha.</p>`;
   }
 
   // Aviso de evaluación sin calcular por los porcentajes, con el botón para arreglarlo
@@ -1009,7 +1045,7 @@
       <td class="name"><button data-act="ficha" data-id="${a.id}">${esc(a.nombre)}</button></td>
       ${EVALS.map((e) => `<td class="${gradeClass(r.evs[e].nota)}">${nbtn(fmt(r.evs[e].nota), { k: 'ev', a: a.id, ev: e })}</td>`).join('')}
       ${all.map((c) => { const v = r.crits[c]?.nota; return v == null ? tdVacio(evaluado.has(c)) : `<td class="dim">${nbtn(fmt(v), { k: 'crit', a: a.id, ev: 'C', c })}</td>`; }).join('')}
-      <td class="tot ${gradeClass(r.nota)}">${bloq ? '<span class="g-fail" title="Revisa los porcentajes">!</span>' : nbtn(fmt(r.nota), { k: 'fin', a: a.id })}</td><td class="tot">${bloq ? '' : nbtn(boletin(r.nota, 'F'), { k: 'bolF', a: a.id })}</td></tr>`).join('');
+      <td class="tot ${gradeClass(r.nota)}">${bloq ? '<span class="g-fail" title="Revisa los porcentajes">!</span>' : nbtn(fmt(r.nota), { k: 'fin', a: a.id })}</td>${bloq ? '<td class="tot"></td>' : tdBoletin(a, r.nota, 'F', marco, { k: 'bolF', a: a.id })}</tr>`).join('');
     const w = S.settings.evalWeights;
     const evsBloq = bloq ? bloq.evs.map((e) => EVAL_NAME[e]) : [];
     return `${bloq ? avisoBloqueo(marco, `Los porcentajes de la ${evsBloq.join(', la ')} no están completos o no suman 100 %, así que la nota final tampoco se calcula.`) : ''}
@@ -1019,7 +1055,7 @@
         ? 'Cálculo de la nota final: evaluación continua, con todos los criterios y pruebas del curso.'
         : S.settings.finalMode === 'continua' && porPruebas(marco)
         ? `Cálculo de la nota final: media de las evaluaciones (pesos ${w[1]} · ${w[2]} · ${w[3]}). Esta materia se calcula por pruebas, así que no usa la evaluación continua.`
-        : `Cálculo de la nota final: media de las evaluaciones con su nota ${S.settings.arrastre === 'boletin' ? 'del boletín' : 'exacta'} (pesos ${w[1]} · ${w[2]} · ${w[3]}).`} Boletín final: ${esc(nombreRegla(reglaDe('F')).toLowerCase())}. Pulsa una nota para ver de dónde sale. Se cambia en Ajustes.</p>`;
+        : `Cálculo de la nota final: media de las evaluaciones con su nota ${S.settings.arrastre === 'boletin' ? 'del boletín' : 'exacta'} (pesos ${w[1]} · ${w[2]} · ${w[3]}).`} Boletín final: ${esc(nombreRegla(reglaDe('F')).toLowerCase())}. Pulsa una nota para ver de dónde sale (y el boletín, para ajustarlo a mano ✎). Se cambia en Ajustes.</p>`;
   }
 
   function showFicha(alumnoId) {
@@ -1200,6 +1236,7 @@
         ${radio('cp-' + cm.id, 'calcPeso', 'porcentaje', c.pesoCrit, 'Porcentaje de cada criterio en cada evaluación', 'Por ejemplo 1.1 = 25 %, 1.2 = 25 %, 4.1 = 50 %. Tienen que sumar 100 % en cada evaluación.')}
       </div>` : ''}
       ${tablas ? `<div class="pcts">${tablas}</div>` : ''}
+      <label class="check" style="margin-top:10px"><input type="checkbox" ${c.terminos ? 'checked' : ''} data-ch="calcTerm" data-m="${esc(cm.id)}"> <span>Poner también el término en el boletín: IN, SU, BI, NT, SB <span class="muted small">(Insuficiente 1-4, Suficiente 5, Bien 6, Notable 7-8, Sobresaliente 9-10)</span></span></label>
       ${c.base === 'pruebas' || c.pesoCrit === 'porcentaje' ? '<p class="small muted" style="margin-bottom:0">Mientras falte algún porcentaje o no sumen 100 %, esa evaluación (y la final) no se calcula: así no se cuela una nota mal hecha. Si un alumno no tiene nota en una prueba o criterio, su porcentaje se reparte entre los demás.</p>' : ''}
     </div>`;
   }
@@ -1526,6 +1563,18 @@
     guiaCopias: () => { closeModal(); actions.goCfg({ t: 'datos' }); },
     verGuia: () => showGuia(),
     novedades: () => abrirNovedades(),
+    ajGuardar: (d) => {
+      const g = grupoById(ui.resGrupoId); const a = g && g.alumnos.find((x) => x.id === d.a);
+      if (!a) return;
+      const ev = d.ev === 'F' ? 'F' : Number(d.ev);
+      const v = Number($('#aj-nota').value), motivo = $('#aj-motivo').value.trim();
+      a.ajustes = a.ajustes || {};
+      if (v >= 1 && v <= 10) a.ajustes[ev] = { nota: v, motivo };
+      else delete a.ajustes[ev];
+      if (!Object.keys(a.ajustes).length) delete a.ajustes;
+      save(); render();
+      toast(v ? `Boletín de ${a.nombre} ajustado a ${v}` : 'Vuelve a usarse el boletín calculado');
+    },
     explica: (d, el) => { const h = explicaHtml(d); if (h) openPopover(el, h); },
     critInfo: (d, el) => { const m = marcoById(d.m); if (m) openPopover(el, critInfoHtml(m, pruebaById(d.p))); },
     print: () => window.print(),
@@ -1692,6 +1741,7 @@
       save(); render();
       toast(c.base === 'pruebas' ? 'Por pruebas: revisa el porcentaje de cada una' : 'Por criterios');
     },
+    calcTerm: (el) => { calcDe(marcoById(el.dataset.m)).terminos = el.checked; save(); render(); },
     calcPeso: (el) => {
       const m = marcoById(el.dataset.m); const c = calcDe(m);
       c.pesoCrit = el.value === 'porcentaje' ? 'porcentaje' : 'relativo';
@@ -2018,7 +2068,16 @@
     const critCelda = (r, c) => { const v = r.crits[c]?.nota; return v == null ? '–' : r2(v); };
     S.grupos.forEach((g) => {
       const codes = sortedCrits(marcoDeGrupo(g)).map((c) => c.code);
-      const pp = porPruebas(marcoDeGrupo(g));
+      const marcoG = marcoDeGrupo(g);
+      const pp = porPruebas(marcoG), ter = conTerminos(marcoG);
+      // Columnas del boletín: número, término (si la materia lo usa) y ajuste manual (si hay alguno)
+      const colsBol = (ev, conAjuste) => ['Boletín', ...(ter ? ['Calificación'] : []), ...(conAjuste ? ['Ajuste manual'] : [])];
+      const celdasBol = (a, n, ev, bloq, conAjuste) => {
+        const b = bloq ? null : boletinDe(a, n, ev), aj = ajusteDe(a, ev);
+        return [b ?? '', ...(ter ? [b == null ? '' : termino(b)] : []),
+          ...(conAjuste ? [aj && b != null ? `Calculado ${boletin(n, ev)} → ${aj.nota}${aj.motivo ? ': ' + aj.motivo : ''}` : ''] : [])];
+      };
+      const hayAjuste = (ev) => g.alumnos.some((a) => ajusteDe(a, ev));
       EVALS.forEach((e) => {
         const res = g.alumnos.map((a) => ({ a, r: evalResult(a.id, g.id, e) }));
         if (!codes.some((c) => res.some((x) => x.r.crits[c])) && !res.some((x) => x.r.pruebas.length)) return;
@@ -2027,19 +2086,19 @@
         const bloq = res[0]?.r.bloqueo;
         sheets.push({
           name: `${g.nombre} ${EVAL_SHORT[e]}`,
-          widths: [28, ...ps.map(() => 12), ...codes.map(() => 7), 8, 9],
-          rows: [['Alumno/a', ...ps.map((p) => `${p.nombre || 'Prueba'} (${tienePct(p.pct) ? fmtIn(round2(Number(p.pct))) + ' %' : 'sin %'})`), ...codes, 'Nota', 'Boletín'],
+          widths: [28, ...ps.map(() => 12), ...codes.map(() => 7), 8, 9, ...(ter ? [12] : []), ...(hayAjuste(e) ? [40] : [])],
+          rows: [['Alumno/a', ...ps.map((p) => `${p.nombre || 'Prueba'} (${tienePct(p.pct) ? fmtIn(round2(Number(p.pct))) + ' %' : 'sin %'})`), ...codes, 'Nota', ...colsBol(e, hayAjuste(e))],
             ...res.map(({ a, r }) => [a.nombre, ...ps.map((p) => { const x = r.pruebas.find((y) => y.prueba === p); return x ? r2(x.nota) : '–'; }), ...codes.map((c) => critCelda(r, c)),
-              bloq ? 'Sin calcular' : r2(r.nota), bloq ? '' : boletin(r.nota, e)])]
+              bloq ? 'Sin calcular' : r2(r.nota), ...celdasBol(a, r.nota, e, bloq, hayAjuste(e))])]
         });
       });
       const res = g.alumnos.map((a) => ({ a, r: finalResult(a.id, g.id) }));
       sheets.push({
         name: `${g.nombre} Final`,
-        widths: [28, 8, 8, 8, ...codes.map(() => 7), 8, 9],
-        rows: [['Alumno/a', '1ª Ev', '2ª Ev', '3ª Ev', ...codes, 'Final', 'Boletín'],
+        widths: [28, 8, 8, 8, ...codes.map(() => 7), 8, 9, ...(ter ? [12] : []), ...(hayAjuste('F') ? [40] : [])],
+        rows: [['Alumno/a', '1ª Ev', '2ª Ev', '3ª Ev', ...codes, 'Final', ...colsBol('F', hayAjuste('F'))],
           ...res.map(({ a, r }) => [a.nombre, ...EVALS.map((e) => (r.evs[e].bloqueo ? 'Sin calcular' : r2(r.evs[e].nota))), ...codes.map((c) => critCelda(r, c)),
-            r.bloqueo ? 'Sin calcular' : r2(r.nota), r.bloqueo ? '' : boletin(r.nota, 'F')])]
+            r.bloqueo ? 'Sin calcular' : r2(r.nota), ...celdasBol(a, r.nota, 'F', r.bloqueo, hayAjuste('F'))])]
       });
     });
     // Hoja con las notas brutas de cada prueba
@@ -2296,7 +2355,21 @@
     </div>`;
   const filaExpl = (label, detalle, peso, valor, off) => `<tr${off ? ' class="off"' : ''}><td class="l">${label}${detalle ? `<small>${detalle}</small>` : ''}</td><td class="w">${peso}</td><td class="v">${valor}</td></tr>`;
   const tablaExpl = (cab, filas, cabPeso = 'Peso') => `<table class="expl-t"><thead><tr><th>${cab}</th><th class="w">${cabPeso}</th><th class="v">Nota</th></tr></thead><tbody>${filas}</tbody></table>`;
-  const lineaBoletin = (n, ev) => `<p class="expl-calc">Boletín: ${fmt(n)} → ${esc(nombreRegla(reglaDe(ev)).toLowerCase())} → <b>${boletin(n, ev)}</b></p>`;
+  // Cómo sale el boletín; con form, también el ajuste manual (al pulsar el boletín)
+  function lineaBoletin(n, ev, a, marco, form) {
+    const calc = boletin(n, ev), aj = ajusteDe(a, ev);
+    const ter = (b) => (conTerminos(marco) ? ` <span class="muted">(${TERMINO_LARGO[termino(b)]})</span>` : '');
+    let html = `<p class="expl-calc">Boletín: ${fmt(n)} → ${esc(nombreRegla(reglaDe(ev)).toLowerCase())} → <b${aj ? ' class="tachado"' : ''}>${calc}</b>${aj ? '' : ter(calc)}</p>`;
+    if (aj) html += `<p class="expl-calc">Ajustado a mano: <b>${aj.nota}</b>${ter(aj.nota)}${aj.motivo ? ` · <span class="muted">${esc(aj.motivo)}</span>` : ''}</p>`;
+    if (!form) return html;
+    const opts = [`<option value="">Calculada (${calc})</option>`, ...Array.from({ length: 10 }, (_, i) => i + 1).map((v) => `<option value="${v}" ${aj && aj.nota === v ? 'selected' : ''}>${v}${conTerminos(marco) ? ' · ' + termino(v) : ''}</option>`)].join('');
+    return html + `<div class="ajuste">
+        <label class="small">Nota del boletín <select id="aj-nota">${opts}</select></label>
+        <input type="text" id="aj-motivo" maxlength="120" value="${esc(aj?.motivo || '')}" placeholder="Motivo (opcional)" aria-label="Motivo del ajuste">
+        <button class="btn sm primary" data-act="ajGuardar" data-a="${esc(a.id)}" data-ev="${ev}">Guardar</button>
+      </div>
+      <p class="expl-note">Úsalo para casos concretos (por ejemplo, subir un 9,70 a 10). Queda marcado con ✎ y se exporta con el motivo.</p>`;
+  }
 
   // Un criterio en una evaluación (ev 1-3) o en todo el curso (ev null)
   function explCrit(a, g, ev, c) {
@@ -2360,7 +2433,7 @@
         ${tablaExpl('Prueba', filas, '%')}
         <p class="expl-calc">Media ponderada por el porcentaje de cada prueba: ${cuenta(items)} = <b>${fmt(r.nota)}</b></p>
         ${faltan ? `<p class="expl-note">${faltan === 1 ? 'La prueba sin nota no cuenta' : `Las ${faltan} pruebas sin nota no cuentan`} (no es un 0): su porcentaje se reparte entre las demás.</p>` : ''}
-        ${lineaBoletin(r.nota, ev)}
+        ${lineaBoletin(r.nota, ev, a, marco, conBoletin)}
       </div>`;
     }
     const f = filasCriterios(r, marco, ev);
@@ -2370,7 +2443,7 @@
       ${tablaExpl('Criterio', f.filas, pct ? '%' : 'Peso')}
       <p class="expl-calc">Media ponderada por el ${pct ? 'porcentaje' : 'peso'} de cada criterio: ${cuenta(f.items)} = <b>${fmt(r.nota)}</b></p>
       ${f.sinNota ? `<p class="expl-note">${f.sinNota === 1 ? 'El criterio sin nota no cuenta' : `Los ${f.sinNota} criterios sin nota no cuentan`} (no son un 0)${pct ? ': su porcentaje se reparte entre los demás' : ''}.</p>` : ''}
-      ${lineaBoletin(r.nota, ev)}
+      ${lineaBoletin(r.nota, ev, a, marco, conBoletin)}
     </div>`;
   }
 
@@ -2385,7 +2458,7 @@
         <p class="expl-note">Cada criterio se calcula con todas las pruebas del curso.</p>
         ${tablaExpl('Criterio', f.filas)}
         <p class="expl-calc">Media ponderada por el peso de cada criterio: ${cuenta(f.items)} = <b>${fmt(fin.nota)}</b></p>
-        ${lineaBoletin(fin.nota, 'F')}
+        ${lineaBoletin(fin.nota, 'F', a, marco, conBoletin)}
       </div>`;
     }
     const porBoletin = S.settings.arrastre === 'boletin';
@@ -2394,15 +2467,15 @@
       const n = fin.evs[e].nota, w = Number(S.settings.evalWeights[e]);
       if (n == null) return filaExpl(EVAL_NAME[e], 'Sin nota: no cuenta', fmtW(w || 0), '–', true);
       if (!(w > 0)) return filaExpl(EVAL_NAME[e], 'Peso 0: no cuenta', '0', fmt(n), true);
-      const v = porBoletin ? boletin(n, e) : n;
+      const v = porBoletin ? boletinDe(a, n, e) : n;
       items.push({ v, w });
-      return filaExpl(EVAL_NAME[e], porBoletin ? `${fmt(n)} → ${esc(nombreRegla(reglaDe(e)).toLowerCase())} → ${v}` : 'Nota exacta', fmtW(w), porBoletin ? String(v) : fmt(n));
+      return filaExpl(EVAL_NAME[e], porBoletin ? (ajusteDe(a, e) ? `${fmt(n)} → boletín ajustado a mano → ${v}` : `${fmt(n)} → ${esc(nombreRegla(reglaDe(e)).toLowerCase())} → ${v}`) : 'Nota exacta', fmtW(w), porBoletin ? String(v) : fmt(n));
     }).join('');
     return popHead(titulo, esc(a.nombre)) + `<div class="pop-body expl">
       <p class="expl-note">Media de las evaluaciones con su nota ${porBoletin ? 'del boletín' : 'exacta'}. Pulsa la nota de una evaluación en la tabla para ver sus criterios.</p>
       ${tablaExpl('Evaluación', filas)}
       <p class="expl-calc">Media ponderada por el peso de cada evaluación: ${cuenta(items)} = <b>${fmt(fin.nota)}</b></p>
-      ${lineaBoletin(fin.nota, 'F')}
+      ${lineaBoletin(fin.nota, 'F', a, marco, conBoletin)}
     </div>`;
   }
 

@@ -498,3 +498,10 @@ table.grid thead th.nocrit { font-style: italic; font-weight: 400; color: var(--
 table.grid thead th.prueba { max-width: 140px; white-space: normal; line-height: 1.2; }
 table.grid thead th.prueba small { display: block; font-weight: 400; color: var(--ink-3); }
 table.grid thead th.dim { font-weight: 400; color: var(--ink-3); }
+
+/* ---------- Boletín ajustado a mano y término (1.5.0) ---------- */
+table.grid td.ajustado { background: var(--ambre-soft); }
+.expl-calc .tachado { text-decoration: line-through; opacity: .6; }
+.ajuste { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.ajuste label { display: inline-flex; align-items: center; gap: 6px; }
+.ajuste input[type="text"] { flex: 1 1 140px; min-width: 0; }
