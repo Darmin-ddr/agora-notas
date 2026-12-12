@@ -505,3 +505,23 @@ table.grid td.ajustado { background: var(--ambre-soft); }
 .ajuste { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 .ajuste label { display: inline-flex; align-items: center; gap: 6px; }
 .ajuste input[type="text"] { flex: 1 1 140px; min-width: 0; }
+
+/* ---------- Pruebas: tabla por materia y evaluación con el peso real (1.6.0) ---------- */
+table.ptabla { width: 100%; border-collapse: collapse; }
+table.ptabla th, table.ptabla td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+table.ptabla thead th { font-size: .75rem; text-transform: uppercase; letter-spacing: .5px; color: var(--ink-3); background: var(--head); }
+table.ptabla td.c-nombre .linkbtn { font-weight: 700; font-size: .95rem; text-align: left; }
+table.ptabla td.c-nombre small { display: block; color: var(--ink-3); }
+table.ptabla td.c-grupos { font-size: .85rem; color: var(--ink-2); }
+table.ptabla td.c-crits .pill { margin: 1px 0; }
+table.ptabla .c-num, table.ptabla .c-peso, table.ptabla .c-real { text-align: right; white-space: nowrap; }
+table.ptabla td.c-peso input { width: 60px; text-align: right; }
+table.ptabla td.c-real { min-width: 120px; font-weight: 700; }
+table.ptabla .barra { display: inline-block; vertical-align: middle; width: 54px; height: 6px; margin-right: 8px; border-radius: 3px; background: linear-gradient(90deg, var(--bleu) var(--w), var(--line) var(--w)); }
+table.ptabla td.c-acc { text-align: right; width: 1%; }
+.ptabla-h { margin: 14px 0 6px; font-size: .9rem; }
+.pill.warn { background: var(--ambre-soft); color: var(--ink); border: 1px solid color-mix(in srgb, var(--ambre) 50%, transparent); }
+@media (max-width: 760px) {
+  table.ptabla .c-grupos, table.ptabla .c-crits, table.ptabla .barra { display: none; }
+  table.ptabla th, table.ptabla td { padding: 7px 6px; }
+}

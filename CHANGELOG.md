@@ -5,6 +5,15 @@ Historial de cambios de Ágora · notas. La app muestra este mismo archivo en su
 <!-- Formato: cada versión empieza con «## X.Y.Z — AAAA-MM-DD» y sigue con una lista de «- ».
      Añade las versiones nuevas arriba y sube el mismo número en js/version.js. -->
 
+## 1.6.0 — 2026-12-12
+
+- **Pruebas, más ordenadas**: eliges materia y evaluación y ves una **tabla** con todas sus pruebas: grupos, criterios, cuántos alumnos están calificados, su **peso** (editable ahí mismo) y su **peso real**. Al pulsar una prueba se abre su ficha, con un botón para volver a la tabla. *Nueva prueba* la crea ya en esa materia y evaluación, con sus grupos marcados.
+- **Peso real** de cada prueba: cuánto acaba contando en la nota de la evaluación. No se escribe: sale de los criterios que evalúa y de los pesos. Si una prueba es la única que evalúa sus criterios, la app te avisa de que, para que cuente menos, hay que tocar el peso de los criterios.
+- **La nota sale siempre de los criterios.** Se quita el modo «por pruebas» de la 1.4.0: en la LOMLOE las pruebas son instrumentos para evaluar criterios, y su valor debe salir de ellos. Si alguna materia lo usaba, pasa a criterios y el porcentaje de cada prueba se conserva como su peso.
+- **Una prueba sin criterios no se puede calificar**, y si ya tenía notas (por ejemplo, importadas), su evaluación no se calcula hasta que se le marque al menos uno. Resultados lo avisa con un botón para ir a las pruebas.
+- Los criterios que no existen en la materia se marcan en la tabla (por ejemplo, «4.2 ?»).
+- El Excel exportado incluye el peso y el peso real de cada prueba.
+
 ## 1.5.0 — 2026-12-12
 
 - **Ajustar a mano el boletín de un alumno**: en Resultados, pulsa su nota del boletín y elige otra (por ejemplo, subir un 9,70 a 10), con un motivo si quieres. Queda marcada con ✎ y la nota calculada se sigue viendo. Si la final usa la nota del boletín de cada evaluación, cuenta la ajustada. Se quita eligiendo «Calculada».

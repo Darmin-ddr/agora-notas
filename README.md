@@ -35,7 +35,8 @@ Lo pesado de evaluar por criterios no es poner la nota de un examen, sino saber 
 ## Qué incluye
 
 - **Criterios oficiales de Aragón** de las cuatro materias, agrupados por competencia específica. Puedes concretar su redacción como en tu programación y volver a la oficial cuando quieras.
-- **Cada materia elige cómo se calcula la evaluación**: por criterios (con un peso o un porcentaje para cada criterio) o **por pruebas, con porcentajes** (examen 40 %, trabajo 20 %…). Los porcentajes tienen que sumar 100 %: si no, la app avisa y no calcula esa nota.
+- **La nota sale siempre de los criterios**, con un peso o un porcentaje para cada uno (se elige por materia). Los porcentajes tienen que sumar 100 %: si no, la app avisa y no calcula esa nota.
+- **Pruebas ordenadas por materia y evaluación**, con el **peso real** de cada una: cuánto acaba contando en la nota según sus criterios y los pesos. Una prueba sin criterios no se puede calificar.
 - **Pesos** para cada prueba y cada evaluación (por defecto, todos pesan igual).
 - **Dos formas de sacar la nota final**: media de las tres evaluaciones o evaluación continua con todos los criterios del curso.
 - **Nota del boletín** con la regla que elijas, distinta para cada evaluación y para la final: redondear (desde ,50), académico (desde ,75), truncar, siempre hacia arriba o desde el decimal que quieras. A la final puede pasar la nota exacta de cada evaluación o la del boletín.
@@ -73,11 +74,12 @@ La app muestra un botón **Instalar** arriba mientras no esté instalada (y las 
 - **Un criterio en una prueba** = puntos obtenidos en las preguntas de ese criterio ÷ sus puntos máximos × 10. Con nota global, la nota de la prueba pasada a /10 cuenta para todos sus criterios.
 - **Preguntas en blanco**: si el alumno tiene alguna nota en la prueba, cuentan como 0; si no tiene ninguna, no se presentó y la prueba no le cuenta.
 - **Un criterio en una evaluación** = media de sus notas en las pruebas de esa evaluación, ponderada por el peso de cada prueba.
-- **Nota de la evaluación**, según la materia (*Ajustes → Criterios*):
-  - *Por criterios*: media de los criterios evaluados, ponderada por el peso de cada criterio o por su porcentaje en esa evaluación.
-  - *Por pruebas*: media de las notas de las pruebas (sobre 10), ponderada por su porcentaje en la evaluación. Si el alumno no tiene nota en una prueba, su porcentaje se reparte entre las demás.
-  - Con porcentajes, la evaluación no se calcula hasta que estén todos y sumen 100 %.
-- **Nota final** = media ponderada de las evaluaciones (con su nota exacta o la de su boletín, a elegir), o bien (evaluación continua, solo en materias por criterios) la misma cuenta con todas las pruebas del curso.
+- **Nota de la evaluación** (se configura por materia en *Ajustes → Criterios*):
+  - media de los criterios evaluados, ponderada por el peso de cada criterio o por su porcentaje en esa evaluación;
+  - con porcentajes, la evaluación no se calcula hasta que estén todos y sumen 100 %;
+  - si una prueba con notas no tiene ningún criterio, tampoco.
+- **Peso real de una prueba** = la parte de la nota de la evaluación que le toca: cada criterio reparte su peso entre las pruebas que lo evalúan, según el peso de cada prueba.
+- **Nota final** = media ponderada de las evaluaciones (con su nota exacta o la de su boletín, a elegir), o bien (evaluación continua) la misma cuenta con todas las pruebas del curso.
 - **Boletín** = la nota con 2 decimales pasada a entero con la regla de su evaluación o de la final (nunca baja de 1), salvo que se haya ajustado a mano. En ESO, con su término: IN (1-4), SU (5), BI (6), NT (7-8), SB (9-10).
 
 ## Fuente de los criterios
