@@ -84,6 +84,8 @@ Currículo de Aragón, anexo II de cada orden (documentos de educa.aragon.es). L
 
 En el documento oficial de Psicología hay dos criterios numerados 4.2; en la app, el segundo («Aplicar la creatividad…») aparece como **4.3**.
 
+Última revisión de los textos: 12/12/2026, contra estos documentos y, para 3º ESO, contra la programación didáctica 2026-2027 del departamento.
+
 ---
 
 ## Para desarrollar

@@ -4,3 +4,6 @@
 *.csv
 agora-notas_*.json
 .claude/
+
+# Documentos de referencia (currículo oficial y programaciones): solo en local
+docs/

@@ -4,9 +4,19 @@
  *   anexo II, documentos [02.21], [02.30] y [02.53].
  * - Educación en Valores Cívicos y Éticos (3º ESO): Orden ECD/1172/2022, de 2 de agosto
  *   (BOA 11/08/2022), anexo II, documento [02.09].
+ * Revisados el 12/12/2026 contra esos documentos (copias locales en docs/criterios-aragon/,
+ * fuera del repositorio) y, para 3º ESO, contra la programación didáctica 2026-2027 del
+ * departamento, que reproduce los criterios oficiales.
  * Errata del original: en Psicología aparecen dos criterios 4.2; el segundo («Aplicar la
  * creatividad…») va aquí como 4.3.
  * "cursos" indica a qué grupos se asignan al deducirlo del nombre: 1B/2B = Bachillerato, 3 = ESO. */
+// Textos oficiales que se corrigieron en una actualización: si el usuario aún tiene el
+// antiguo sin tocar, la app lo cambia por el actual al cargar (id -> código -> textos viejos).
+self.CURRICULOS_ANTERIORES = {
+ "ar-evce-eso-3": {
+  "1.2": ["Identificar, gestionar y comunicar ideas, emociones, afectos y deseos con comprensión y empatía hacia las demás personas, demostrando autoestima y compartiendo un concepto adecuado de lo que deben ser las relaciones con otras personas, incluyendo el ámbito afectivosexual."]
+ }
+};
 self.CURRICULOS = [
  {
   "id": "ar-fi-bach-1",
@@ -360,7 +370,7 @@ self.CURRICULOS = [
    },
    {
     "code": "1.2",
-    "desc": "Identificar, gestionar y comunicar ideas, emociones, afectos y deseos con comprensión y empatía hacia las demás personas, demostrando autoestima y compartiendo un concepto adecuado de lo que deben ser las relaciones con otras personas, incluyendo el ámbito afectivosexual."
+    "desc": "Identificar, gestionar y comunicar ideas, emociones, afectos y deseos con comprensión y empatía hacia las demás personas, demostrando autoestima y compartiendo un concepto adecuado de lo que deben ser las relaciones con otras personas, incluyendo el ámbito afectivo-sexual."
    },
    {
     "code": "1.3",

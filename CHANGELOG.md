@@ -5,6 +5,10 @@ Historial de cambios de Ágora · notas. La app muestra este mismo archivo en su
 <!-- Formato: cada versión empieza con «## X.Y.Z — AAAA-MM-DD» y sigue con una lista de «- ».
      Añade las versiones nuevas arriba y sube el mismo número en js/version.js. -->
 
+## 1.3.1 — 2026-12-12
+
+- **Criterios revisados** uno a uno contra los documentos oficiales de Aragón: todos coinciden. Se corrige una errata en el criterio **1.2 de Valores Cívicos y Éticos** («afectivo-sexual»). Si no habías cambiado su redacción, se actualiza sola.
+
 ## 1.3.0 — 2026-12-09
 
 - **Más formas de pasar la nota a entero** en el boletín: redondear (desde ,50), **académico** (desde ,75), truncar, **siempre hacia arriba** y **personalizado** (eliges a partir de qué decimal se sube, por ejemplo 0,60). Se aplica a la nota con 2 decimales que ves en pantalla.

@@ -79,6 +79,17 @@
     }
     // Añadir conjuntos oficiales nuevos que hayan aparecido en una actualización
     marcosOficiales().forEach((m) => { if (!s.marcos.some((x) => x.id === m.id)) s.marcos.push(m); });
+    // Textos oficiales corregidos: se actualizan solo si el usuario no los había concretado
+    const anteriores = self.CURRICULOS_ANTERIORES || {};
+    s.marcos.forEach((m) => {
+      const viejos = m.oficial && anteriores[m.id];
+      const of = viejos && CURRICULOS.find((c) => c.id === m.id);
+      if (!of) return;
+      (m.criterios || []).forEach((c) => {
+        const nuevo = of.criterios.find((x) => x.code === c.code);
+        if (nuevo && (viejos[c.code] || []).includes(c.desc)) c.desc = nuevo.desc;
+      });
+    });
     s.grupos.forEach((g) => { g.alumnos = g.alumnos || []; if (!s.marcos.some((m) => m.id === g.marcoId)) g.marcoId = guessMarco(g.nombre, s.marcos); });
     s.pruebas.forEach((p) => { p.notas = p.notas || {}; p.preguntas = p.preguntas || []; p.grupos = p.grupos || []; if (p.peso == null) p.peso = 1; if (!(p.sobre > 0)) p.sobre = 10; });
     s.version = 2;
