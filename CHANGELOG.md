@@ -5,6 +5,15 @@ Historial de cambios de Ágora · notas. La app muestra este mismo archivo en su
 <!-- Formato: cada versión empieza con «## X.Y.Z — AAAA-MM-DD» y sigue con una lista de «- ».
      Añade las versiones nuevas arriba y sube el mismo número en js/version.js. -->
 
+## 1.7.0 — 2026-12-28
+
+- **Un solo sistema para decidir cuánto cuenta cada criterio: su porcentaje en cada evaluación** (*Ajustes → Criterios*). Desaparece la elección entre «peso» y «porcentaje».
+  - Sin hacer nada, **todos los criterios cuentan igual**, y el reparto se ajusta solo cuando añades pruebas o criterios. Cada casilla muestra el porcentaje que le toca.
+  - Si escribes un porcentaje, esa evaluación pasa a ser tuya: los demás criterios empiezan con el reparto igual, y tienen que sumar 100 % (si no, la evaluación no se calcula). **«Todos por igual»** vuelve al reparto automático.
+  - Cada evaluación tiene sus porcentajes: un criterio puede contar más en la 1ª que en la 2ª.
+- Si usabas pesos de criterio distintos de 1, se convierten en porcentajes en las evaluaciones que ya tienen criterios evaluados.
+- La explicación de cada nota, el peso real de las pruebas y el Excel exportado muestran siempre el porcentaje de cada criterio.
+
 ## 1.6.0 — 2026-12-12
 
 - **Pruebas, más ordenadas**: eliges materia y evaluación y ves una **tabla** con todas sus pruebas: grupos, criterios, cuántos alumnos están calificados, su **peso** (editable ahí mismo) y su **peso real**. Al pulsar una prueba se abre su ficha, con un botón para volver a la tabla. *Nueva prueba* la crea ya en esa materia y evaluación, con sus grupos marcados.

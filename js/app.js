@@ -89,6 +89,25 @@
       s.pruebas.forEach((p) => { if (marcoIdDe(p) === m.id && Number(p.pct) > 0) p.peso = Number(p.pct); });
     });
     s.pruebas.forEach((p) => delete p.pct);
+    // 1.7.0: un solo sistema, el porcentaje por evaluación. Quien usaba pesos de criterio distintos
+    // de 1 los conserva como porcentajes en las evaluaciones que ya tienen criterios evaluados.
+    s.marcos.forEach((m) => {
+      if (!m.calc || m.calc.pesoCrit === 'porcentaje') return;
+      const pesos = Object.fromEntries((m.criterios || []).map((c) => [c.code, Number(c.peso)]));
+      if (!Object.values(pesos).some((w) => w >= 0 && w !== 1)) return;
+      m.calc.pctCrit = m.calc.pctCrit || {};
+      EVALS.forEach((e) => {
+        const set = new Set();
+        s.pruebas.filter((p) => Number(p.eval) === e && marcoIdDe(p) === m.id)
+          .forEach((p) => (p.preguntas || []).forEach((q) => (q.criterios || []).forEach((c) => set.add(c))));
+        const codes = [...set];
+        if (!codes.length) return;
+        const w = codes.map((c) => (pesos[c] >= 0 ? pesos[c] : 1));
+        const tot = w.reduce((a, b) => a + b, 0);
+        if (!(tot > 0)) return;
+        m.calc.pctCrit[e] = Object.fromEntries(codes.map((c, i) => [c, Math.round((w[i] * 100 / tot) * 100) / 100]));
+      });
+    });
     s.marcos.forEach((m) => {
       const t = m.calc && m.calc.terminos;
       m.calc = calcNorm(m.calc);
@@ -225,16 +244,15 @@
   const marcoCorto = (m) => (m ? m.nombre.replace(/^.*·\s*/, '') : '');
 
   /* Cómo se calcula la nota de la evaluación en cada materia (m.calc): siempre a partir de
-   * los criterios (LOMLOE), con
-   *   pesoCrit 'relativo' (el peso de cada criterio; todos 1 = media simple) o
-   *   pesoCrit 'porcentaje' (el % de cada criterio en cada evaluación: pctCrit[ev][código]).
-   * Con porcentajes, la evaluación no se calcula mientras falte alguno o no sumen 100 %.
-   * El valor de cada prueba no se fija: sale de sus criterios y de los pesos (ver pesoRealPruebas). */
+   * los criterios (LOMLOE). Cada criterio cuenta su porcentaje en cada evaluación:
+   *   - si en esa evaluación no se ha escrito ninguno (pctCrit[ev] vacío), a partes iguales;
+   *   - si se han escrito, los escritos, que tienen que estar todos y sumar 100 %
+   *     (si no, la evaluación no se calcula).
+   * El valor de cada prueba no se fija: sale de sus criterios (ver pesoRealPruebas). */
   function calcNorm(c) {
     c = c || {};
     const pct = c.pctCrit || {};
     return {
-      pesoCrit: c.pesoCrit === 'porcentaje' ? 'porcentaje' : 'relativo',
       pctCrit: { 1: pct[1] || {}, 2: pct[2] || {}, 3: pct[3] || {} },
       terminos: c.terminos === true // IN/SU/BI/NT/SB junto al boletín
     };
@@ -242,7 +260,8 @@
   // Materia de ESO (sus cursos no son de Bachillerato): por defecto, con términos
   const esESO = (m) => !!(m && (m.cursos || []).length && !(m.cursos || []).some((c) => /B$/.test(c)));
   const calcDe = (m) => (m && m.calc) || calcNorm();
-  const porPctCrit = (m) => calcDe(m).pesoCrit === 'porcentaje';
+  // ¿Esta evaluación tiene porcentajes escritos? (si no, reparto a partes iguales)
+  const pctManual = (m, ev) => Object.values(calcDe(m).pctCrit[ev] || {}).some(tienePct);
   const tienePct = (v) => v != null && v !== '' && !Number.isNaN(Number(v));
   const SUMA_TOL = 0.1; // 33,33 + 33,33 + 33,33 = 99,99 se da por bueno
   const sumaOk = (s) => Math.abs(s - 100) < SUMA_TOL;
@@ -277,7 +296,7 @@
     const sinCrit = pruebasDe(grupoId, ev).filter((p) => !pruebaCrits(p).length && g && g.alumnos.some((a) => p.notas[a.id]))
       .map((p) => `«${esc(p.nombre || 'Prueba')}»`);
     if (sinCrit.length) return { texto: `${sinCrit.length === 1 ? 'La prueba' : 'Las pruebas'} ${lista(sinCrit)} ${sinCrit.length === 1 ? 'tiene' : 'tienen'} notas pero ningún criterio, así que no contarían.`, sinCriterios: true };
-    if (porPctCrit(m)) {
+    if (pctManual(m, ev)) {
       const codes = critsMarcoEval(m, ev);
       if (!codes.length) return null;
       const pct = calcDe(m).pctCrit[ev];
@@ -487,7 +506,7 @@
   }
 
   /* Peso real de cada prueba en la nota de la evaluación (en %), tal como sale de los criterios:
-   * cada criterio aporta su peso (o %) y lo reparte entre las pruebas que lo evalúan según el peso
+   * cada criterio aporta su porcentaje y lo reparte entre las pruebas que lo evalúan según el peso
    * de cada prueba. Supone que el alumno tiene nota en todo; una prueba sin criterios no cuenta.
    * pruebas: las de un conjunto de grupos en una evaluación. Devuelve Map(prueba -> %). */
   function pesoRealPruebas(pruebas, marco, ev) {
@@ -504,16 +523,14 @@
     return out;
   }
 
-  // Peso de un criterio en una evaluación (ev 1-3) o en todo el curso (ev null)
+  // Porcentaje de un criterio en una evaluación (ev 1-3): el escrito o, sin escribir, a partes iguales
+  // entre los criterios que se evalúan en ella. En todo el curso (ev null, evaluación continua):
+  // su porcentaje en cada evaluación por el peso de esa evaluación.
   function pesoCritEn(marco, code, ev) {
-    if (!porPctCrit(marco)) {
-      const crit = critByCode(marco, code);
-      return crit ? Number(crit.peso) : 1;
-    }
-    const pct = calcDe(marco).pctCrit;
-    if (ev != null) return Number(pct[ev][code]) || 0;
-    // Todo el curso (evaluación continua): su % en cada evaluación por el peso de esa evaluación
-    return EVALS.reduce((t, e) => t + (Number(pct[e][code]) || 0) * (Number(S.settings.evalWeights[e]) || 0), 0);
+    if (ev == null) return EVALS.reduce((t, e) => t + pesoCritEn(marco, code, e) * (Number(S.settings.evalWeights[e]) || 0), 0);
+    if (pctManual(marco, ev)) return Number(calcDe(marco).pctCrit[ev][code]) || 0;
+    const codes = critsMarcoEval(marco, ev);
+    return codes.includes(code) ? 100 / codes.length : 0;
   }
 
   function notaFromCrits(crits, marco, ev = null) {
@@ -655,7 +672,7 @@
       cuerpo = tablaPruebas(ps, null, ev, null);
     } else {
       const conj = conjuntosPruebas(marco, ev);
-      const bloq = porPctCrit(marco) && conj.length ? bloqueoEval(marco, conj[0].grupos[0].id, ev) : null;
+      const bloq = pctManual(marco, ev) && conj.length ? bloqueoEval(marco, conj[0].grupos[0].id, ev) : null;
       cuerpo = (bloq && !bloq.sinCriterios ? avisoBloqueo(marco, bloq) : '')
         + conj.map((cj) => tablaPruebas(cj.pruebas.slice().sort(porFecha), marco, ev, conj.length > 1 ? cj.grupos : null)).join('');
     }
@@ -666,7 +683,7 @@
       </div>
       <div class="toolbar"><div class="seg" aria-label="Evaluación">${evals}</div></div>
       ${cuerpo}
-      ${!sin && ps.length ? `<p class="small muted" style="margin-top:10px"><b>Peso real</b>: cuánto cuenta cada prueba en la nota de la evaluación. No se escribe: sale de los criterios que evalúa y de sus pesos${porPctCrit(marco) ? ' (aquí, los porcentajes de los criterios)' : ''}. Si una prueba pesa más o menos de lo que querías, cambia su <b>peso</b> (frente a las demás pruebas de los mismos criterios) o el de sus criterios en <button class="linkbtn" data-act="goPct" data-m="${esc(marco.id)}">Ajustes → Criterios</button>. La cuenta supone que el alumno tiene nota en todas.</p>` : ''}
+      ${!sin && ps.length ? `<p class="small muted" style="margin-top:10px"><b>Peso real</b>: cuánto cuenta cada prueba en la nota de la evaluación. No se escribe: sale de los criterios que evalúa y de su porcentaje en la evaluación. Si una prueba pesa más o menos de lo que querías, cambia su <b>peso</b> (frente a las demás pruebas de los mismos criterios) o el porcentaje de sus criterios en <button class="linkbtn" data-act="goPct" data-m="${esc(marco.id)}">Ajustes → Criterios</button>. La cuenta supone que el alumno tiene nota en todas.</p>` : ''}
     </div>`;
   }
 
@@ -707,7 +724,7 @@
     // Si ninguna otra prueba evalúa sus criterios, su peso no compite con nada: no cambia el peso real
     const sola = conj.every((c) => pruebaCrits(p).every((code) => c.pruebas.filter((x) => pruebaCrits(x).includes(code)).length === 1));
     return `<p class="small" style="margin:0">Peso real en la nota de la ${EVAL_NAME[ev]}: ${partes.join(' · ')} <button class="linkbtn" data-act="volverPruebas">ver todas las pruebas</button></p>
-      ${sola ? `<p class="small muted" style="margin:0">Es la única prueba que evalúa sus criterios, así que su <b>peso</b> no cambia nada. Para que cuente más o menos, cambia el peso de sus criterios en <button class="linkbtn" data-act="goPct" data-m="${esc(marco.id)}">Ajustes → Criterios</button>.</p>` : ''}`;
+      ${sola ? `<p class="small muted" style="margin:0">Es la única prueba que evalúa sus criterios, así que su <b>peso</b> no cambia nada. Para que cuente más o menos, cambia el porcentaje de sus criterios en <button class="linkbtn" data-act="goPct" data-m="${esc(marco.id)}">Ajustes → Criterios</button>.</p>` : ''}`;
   }
 
   // Desplegable de grupos (agrupados por materia si hay varias)
@@ -1057,7 +1074,7 @@
     return `${bloqueo ? avisoBloqueo(marco, bloqueo, ev) : ''}
       <div class="gridwrap"><table class="grid"><thead>${head}</thead><tbody>${rows}</tbody><tfoot>${foot}</tfoot></table></div>
       ${critsSinEvaluar(all.filter((c) => !evaluado.has(c)), false)}
-      <p class="small muted" style="margin-top:8px">${nPruebas} prueba(s) en esta evaluación · ${porPctCrit(marco) ? 'Nota: media de los criterios según su porcentaje' : 'Nota: media de los criterios según su peso'} · Boletín: ${esc(nombreRegla(reglaDe(ev)).toLowerCase())} · Pulsa una nota para ver de dónde sale (y el boletín, para ajustarlo a mano ✎), o un nombre para ver su ficha.</p>`;
+      <p class="small muted" style="margin-top:8px">${nPruebas} prueba(s) en esta evaluación · ${pctManual(marco, ev) ? 'Nota: media de los criterios según su porcentaje' : 'Nota: media de los criterios, todos por igual'} · Boletín: ${esc(nombreRegla(reglaDe(ev)).toLowerCase())} · Pulsa una nota para ver de dónde sale (y el boletín, para ajustarlo a mano ✎), o un nombre para ver su ficha.</p>`;
   }
 
   // Aviso de evaluación sin calcular por los porcentajes, con el botón para arreglarlo
@@ -1213,28 +1230,26 @@
   function cfgCriterios() {
     if (!marcoById(ui.cfgMarcoId)) ui.cfgMarcoId = (marcoDeGrupo(grupoById(ui.cfgGrupoId) || S.grupos[0]) || S.marcos[0] || {}).id;
     const cm = marcoById(ui.cfgMarcoId);
-    const conPeso = !porPctCrit(cm);
     let lastComp = null;
     const critRows = sortedCrits(cm).map((c) => {
       const comp = compOf(c.code);
       const start = comp !== lastComp; lastComp = comp;
       const compRow = start && cm.comps && cm.comps[comp]
-        ? `<tr class="comp-row"><td colspan="${conPeso ? 4 : 3}" title="${esc(cm.comps[comp].desc || '')}"><b>CE${esc(comp)} · ${esc(cm.comps[comp].nombre)}</b> <span class="muted small">${esc(cm.comps[comp].desc || '')}</span></td></tr>` : '';
+        ? `<tr class="comp-row"><td colspan="3" title="${esc(cm.comps[comp].desc || '')}"><b>CE${esc(comp)} · ${esc(cm.comps[comp].nombre)}</b> <span class="muted small">${esc(cm.comps[comp].desc || '')}</span></td></tr>` : '';
       const a = `data-m="${esc(cm.id)}" data-code="${esc(c.code)}"`;
       return `${compRow}<tr class="${start ? 'comp-start' : ''}">
         <td class="code"><input type="text" value="${esc(c.code)}" data-ch="cCode" ${a}></td>
         <td class="desc"><textarea rows="2" placeholder="Descripción (opcional)" data-ch="cDesc" ${a}>${esc(c.desc)}</textarea></td>
-        ${conPeso ? `<td><input class="num" type="text" inputmode="decimal" value="${fmtIn(c.peso)}" data-ch="cPeso" ${a}></td>` : ''}
         <td><button class="btn icon ghost danger" data-act="delCrit" ${a} title="Eliminar">✕</button></td></tr>`;
     }).join('');
     const enUso = S.grupos.filter((g) => g.marcoId === cm.id);
 
     return `<div class="card">
-      <p class="small muted" style="margin-top:0">Cada grupo usa los criterios de su materia. Los oficiales son los del currículo de Aragón (Orden ECD/1173/2022 para Bachillerato y Orden ECD/1172/2022 para ESO); puedes concretar su redacción como en tu programación. Cada materia tiene su forma de calcular la nota de la evaluación.</p>
+      <p class="small muted" style="margin-top:0">Cada grupo usa los criterios de su materia. Los oficiales son los del currículo de Aragón (Orden ECD/1173/2022 para Bachillerato y Orden ECD/1172/2022 para ESO); puedes concretar su redacción como en tu programación. Debajo decides cuánto cuenta cada criterio en cada evaluación.</p>
       <div class="toolbar">
         <div class="seg wrap">${S.marcos.map((m) => `<button class="${m.id === cm.id ? 'on' : ''}" data-act="cfgMarco" data-id="${esc(m.id)}">${esc(marcoCorto(m) || m.nombre)}</button>`).join('')}</div>
         <div class="row" style="gap:8px">
-          ${cm.oficial ? `<button class="btn sm" data-act="restoreMarco" data-m="${esc(cm.id)}" title="Recuperar los textos y criterios oficiales (mantiene los pesos)">Restaurar textos oficiales</button>` : ''}
+          ${cm.oficial ? `<button class="btn sm" data-act="restoreMarco" data-m="${esc(cm.id)}" title="Recuperar los textos y criterios oficiales (mantiene los porcentajes)">Restaurar textos oficiales</button>` : ''}
           <button class="btn sm" data-act="dupMarco" data-m="${esc(cm.id)}">Duplicar</button>
           ${!cm.oficial ? `<button class="btn sm danger" data-act="delMarco" data-m="${esc(cm.id)}">Eliminar</button>` : ''}
         </div>
@@ -1242,57 +1257,55 @@
       <p class="small"><b>${esc(cm.nombre)}</b>${cm.region ? ' · ' + esc(cm.region) : ''} · ${cm.criterios.length} criterios · ${enUso.length ? 'lo usan: ' + enUso.map((g) => esc(g.nombre)).join(', ') : 'ningún grupo lo usa'}</p>
       ${cfgCalcMateria(cm)}
       <h3 style="margin-top:18px">Criterios</h3>
-      <table class="ctable ${conPeso ? '' : 'sinpeso'}"><thead><tr><th>Código</th><th>Descripción</th>${conPeso ? '<th>Peso</th>' : ''}<th></th></tr></thead><tbody>${critRows}</tbody></table>
+      <table class="ctable sinpeso"><thead><tr><th>Código</th><th>Descripción</th><th></th></tr></thead><tbody>${critRows}</tbody></table>
       <div class="row" style="margin-top:10px;gap:8px">
         <input type="text" id="newCrit" placeholder="p. ej. 6.4" style="width:110px" aria-label="Código del nuevo criterio"><button class="btn sm" data-act="addCrit" data-m="${esc(cm.id)}">+ Criterio</button>
       </div>
     </div>`;
   }
 
-  // ---- Cómo se calcula la evaluación en una materia ----
+  // ---- Cuánto cuenta cada criterio en cada evaluación de una materia ----
   function cfgCalcMateria(cm) {
     const c = calcDe(cm);
-    const radio = (name, ch, val, cur, titulo, sub) => `<label><input type="radio" name="${name}" value="${val}" ${cur === val ? 'checked' : ''} data-ch="${ch}" data-m="${esc(cm.id)}"><span>${titulo}<small>${sub}</small></span></label>`;
-    let tablas = '';
-    if (c.pesoCrit === 'porcentaje') {    } else if (c.pesoCrit === 'porcentaje') {
-      tablas = EVALS.map((e) => {
-        const codes = critsMarcoEval(cm, e);
-        if (!codes.length) return '';
-        return tablaPct({
-          titulo: EVAL_NAME[e],
-          filas: codes.map((code) => ({ label: `<b>${esc(code)}</b> <span class="muted small">${esc(critByCode(cm, code)?.desc || '')}</span>`, v: c.pctCrit[e][code], attrs: `data-ch="pctC" data-m="${esc(cm.id)}" data-ev="${e}" data-code="${esc(code)}"` })),
-          attrs: `data-m="${esc(cm.id)}" data-ev="${e}"`, actIgual: 'pctIgualC', actProp: 'pctPropC'
-        });
-      }).join('') || '<p class="small muted">Todavía no hay criterios evaluados en ninguna prueba. Aparecerán aquí, por evaluación, cuando los marques en las preguntas.</p>';
-    }
+    const tablas = EVALS.map((e) => {
+      const codes = critsMarcoEval(cm, e);
+      if (!codes.length) return '';
+      const manual = pctManual(cm, e);
+      return tablaPct({
+        titulo: EVAL_NAME[e], manual,
+        filas: codes.map((code) => ({
+          label: `<b>${esc(code)}</b> <span class="muted small">${esc(critByCode(cm, code)?.desc || '')}</span>`,
+          v: manual ? c.pctCrit[e][code] : null, auto: pesoCritEn(cm, code, e),
+          attrs: `data-ch="pctC" data-m="${esc(cm.id)}" data-ev="${e}" data-code="${esc(code)}"`
+        })),
+        attrs: `data-m="${esc(cm.id)}" data-ev="${e}"`
+      });
+    }).join('');
     return `<div class="calcbox">
-      <h3>Cómo se calcula la nota de cada evaluación</h3>
-      <p class="small muted" style="margin:2px 0 4px">Es la media de los criterios evaluados. Cada criterio cuenta según:</p>
-      <div class="radio-list">
-        ${radio('cp-' + cm.id, 'calcPeso', 'relativo', c.pesoCrit, 'Su peso', 'Un número por criterio en la tabla de abajo (todos 1 = todos cuentan igual).')}
-        ${radio('cp-' + cm.id, 'calcPeso', 'porcentaje', c.pesoCrit, 'Su porcentaje en cada evaluación', 'Por ejemplo 1.1 = 25 %, 1.2 = 25 %, 4.1 = 50 %. Tienen que sumar 100 % en cada evaluación.')}
-      </div>
-      ${tablas ? `<div class="pcts">${tablas}</div>` : ''}
-      <label class="check" style="margin-top:10px"><input type="checkbox" ${c.terminos ? 'checked' : ''} data-ch="calcTerm" data-m="${esc(cm.id)}"> <span>Poner también el término en el boletín: IN, SU, BI, NT, SB <span class="muted small">(Insuficiente 1-4, Suficiente 5, Bien 6, Notable 7-8, Sobresaliente 9-10)</span></span></label>
-      ${c.pesoCrit === 'porcentaje' ? '<p class="small muted" style="margin-bottom:0">Mientras falte algún porcentaje o no sumen 100 %, esa evaluación (y la final) no se calcula: así no se cuela una nota mal hecha. Si un alumno no tiene nota en un criterio, su porcentaje se reparte entre los demás.</p>' : ''}
+      <h3>Cuánto cuenta cada criterio en cada evaluación</h3>
+      <p class="small muted" style="margin:2px 0 4px">La nota de la evaluación es la media de sus criterios. Sin hacer nada, <b>todos cuentan igual</b>. Si quieres que alguno cuente más, escribe los porcentajes de esa evaluación: tienen que sumar 100 %, y mientras no cuadren la evaluación (y la final) no se calcula. Si un alumno no tiene nota en un criterio, su porcentaje se reparte entre los demás.</p>
+      ${tablas ? `<div class="pcts">${tablas}</div>` : '<p class="small muted">Todavía no hay criterios evaluados en ninguna prueba. Aparecerán aquí, por evaluación, cuando los marques en las preguntas.</p>'}
       <p class="small muted" style="margin-bottom:0">Cuánto acaba contando cada prueba (su <b>peso real</b>) se ve en <button class="linkbtn" data-act="go" data-tab="pruebas">Pruebas</button>.</p>
+      <label class="check" style="margin-top:10px"><input type="checkbox" ${c.terminos ? 'checked' : ''} data-ch="calcTerm" data-m="${esc(cm.id)}"> <span>Poner también el término en el boletín: IN, SU, BI, NT, SB <span class="muted small">(Insuficiente 1-4, Suficiente 5, Bien 6, Notable 7-8, Sobresaliente 9-10)</span></span></label>
     </div>`;
   }
 
-  // Tabla para repartir porcentajes: filas [{ label, v, attrs }]
-  function tablaPct({ titulo, filas, attrs, actIgual, actProp }) {
+  // Porcentajes de los criterios de una evaluación. Sin escribir (manual false): reparto igual,
+  // que se ve como texto de ayuda en cada casilla. filas [{ label, v, auto, attrs }]
+  function tablaPct({ titulo, filas, attrs, manual }) {
     const s = filas.reduce((t, f) => t + (tienePct(f.v) ? Number(f.v) : 0), 0);
     const sin = filas.filter((f) => !tienePct(f.v)).length;
-    const ok = !sin && sumaOk(s);
-    const estado = ok ? `<span class="okmark">✓ 100 %</span>`
+    const ok = !manual || (!sin && sumaOk(s));
+    const estado = !manual ? '<span class="muted">Todos por igual</span>'
+      : ok ? `<span class="okmark">✓ 100 %</span>`
       : `<span class="g-fail">${sin ? `${sin} sin porcentaje · ` : ''}suma ${fmtPct(s)}</span>`;
     return `<div class="pcttable ${ok ? '' : 'bad'}">
       <div class="row between"><h4>${titulo}</h4>${estado}</div>
-      <table><tbody>${filas.map((f) => `<tr><td>${f.label}</td><td class="pct"><input class="num" type="text" inputmode="decimal" value="${tienePct(f.v) ? fmtIn(f.v) : ''}" placeholder="%" aria-label="Porcentaje" ${f.attrs}> %</td></tr>`).join('')}</tbody></table>
-      <div class="row" style="gap:6px;margin-top:6px">
-        <button class="btn sm" data-act="${actIgual}" ${attrs}>Todos por igual</button>
-        ${!ok && !sin && s > 0 ? `<button class="btn sm" data-act="${actProp}" ${attrs} title="Mantiene las proporciones y ajusta para que sumen 100 %">Ajustar a 100 %</button>` : ''}
-      </div>
+      <table><tbody>${filas.map((f) => `<tr><td>${f.label}</td><td class="pct"><input class="num" type="text" inputmode="decimal" value="${tienePct(f.v) ? fmtIn(f.v) : ''}" placeholder="${manual ? '%' : fmtIn(round2(f.auto))}" aria-label="Porcentaje" ${f.attrs}> %</td></tr>`).join('')}</tbody></table>
+      ${manual ? `<div class="row" style="gap:6px;margin-top:6px">
+        <button class="btn sm" data-act="pctAuto" ${attrs} title="Borra los porcentajes escritos: todos los criterios cuentan igual">Todos por igual</button>
+        ${!ok && !sin && s > 0 ? `<button class="btn sm" data-act="pctPropC" ${attrs} title="Mantiene las proporciones y ajusta para que sumen 100 %">Ajustar a 100 %</button>` : ''}
+      </div>` : ''}
     </div>`;
   }
 
@@ -1330,7 +1343,7 @@
         <h3 style="color:var(--ink)">Cómo se calcula</h3>
         <p><b>Criterio en una prueba:</b> puntos obtenidos en las preguntas de ese criterio ÷ sus puntos máximos × 10. Con nota global, la nota de la prueba pasada a /10.</p>
         <p><b>Criterio en una evaluación:</b> media de sus notas en las pruebas de la evaluación (ponderada por el peso de cada prueba).</p>
-        <p><b>Nota de la evaluación:</b> media de los criterios evaluados, ponderada por su peso o por su porcentaje en esa evaluación (se elige por materia en <button class="linkbtn" data-act="cfgTab" data-t="criterios">Ajustes → Criterios</button>). Con porcentajes, la evaluación no se calcula hasta que estén todos y sumen 100 %.</p>
+        <p><b>Nota de la evaluación:</b> media de los criterios evaluados. Todos cuentan igual, salvo que en esa evaluación escribas el porcentaje de cada uno (por materia, en <button class="linkbtn" data-act="cfgTab" data-t="criterios">Ajustes → Criterios</button>); entonces tienen que sumar 100 %, y si no, la evaluación no se calcula.</p>
         <p><b>Peso real de una prueba:</b> no se escribe; sale de los criterios que evalúa y de los pesos. Se ve en la tabla de <button class="linkbtn" data-act="go" data-tab="pruebas">Pruebas</button>.</p>
         <p><b>Pruebas sin criterios:</b> no se pueden calificar, y si ya tienen notas, la evaluación no se calcula hasta que se les marque al menos uno.</p>
         <p><b>Nota final:</b> media ponderada de las evaluaciones (con su nota exacta o la del boletín, según lo elegido arriba) o, en evaluación continua, media de los criterios con todas las pruebas del curso.</p>
@@ -1676,7 +1689,7 @@
     },
     cfgMarco: (d) => { ui.cfgMarcoId = d.id; render(); },
     goPct: (d) => { ui.cfgMarcoId = d.m; actions.goCfg({ t: 'criterios' }); },
-    pctIgualC: (d) => reparteCrits(d, (codes) => repartoIgual(codes.length)),
+    pctAuto: (d) => { calcDe(marcoById(d.m)).pctCrit[Number(d.ev)] = {}; save(); render(); toast('Todos los criterios cuentan igual'); },
     pctPropC: (d) => reparteCrits(d, (codes, pc) => repartoProporcional(codes.map((c) => pc[c]))),
     cfgTab: (d) => { ui.cfgTab = d.t; localStorage.setItem(KEY + ':cfgTab', d.t); render(); window.scrollTo(0, 0); },
     cfgGrupo: (d) => {
@@ -1766,24 +1779,20 @@
       curP().peso = v; save(); render();
     },
     pctC: (el) => {
-      const pc = calcDe(marcoById(el.dataset.m)).pctCrit[el.dataset.ev];
-      const v = leePct(el, pc[el.dataset.code]); if (v === undefined) return;
-      if (v == null) delete pc[el.dataset.code]; else pc[el.dataset.code] = v;
+      const m = marcoById(el.dataset.m), ev = Number(el.dataset.ev), code = el.dataset.code;
+      const c = calcDe(m);
+      const v = leePct(el, c.pctCrit[ev][code]); if (v === undefined) return;
+      if (!pctManual(m, ev)) {
+        if (v == null) return;
+        // Primer porcentaje escrito en esta evaluación: los demás empiezan con el reparto igual
+        const codes = critsMarcoEval(m, ev);
+        const igual = repartoIgual(codes.length);
+        c.pctCrit[ev] = Object.fromEntries(codes.map((x, i) => [x, igual[i]]));
+      }
+      if (v == null) delete c.pctCrit[ev][code]; else c.pctCrit[ev][code] = v;
       save(); render();
     },
     calcTerm: (el) => { calcDe(marcoById(el.dataset.m)).terminos = el.checked; save(); render(); },
-    calcPeso: (el) => {
-      const m = marcoById(el.dataset.m); const c = calcDe(m);
-      c.pesoCrit = el.value === 'porcentaje' ? 'porcentaje' : 'relativo';
-      if (c.pesoCrit === 'porcentaje') EVALS.forEach((e) => {
-        // Primera vez: el reparto que equivale a los pesos que había (todos 1 = por igual)
-        const codes = critsMarcoEval(m, e);
-        if (!codes.length || codes.some((code) => tienePct(c.pctCrit[e][code]))) return;
-        repartoProporcional(codes.map((code) => { const w = Number(critByCode(m, code)?.peso); return w >= 0 ? w : 1; }))
-          .forEach((v, i) => (c.pctCrit[e][codes[i]] = v));
-      });
-      save(); render();
-    },
     pGrupo: (el) => {
       const p = curP(); const id = el.dataset.id;
       const nuevos = el.checked ? [...new Set([...p.grupos, id])] : p.grupos.filter((x) => x !== id);
@@ -1826,11 +1835,6 @@
       save(); render();
     },
     cDesc: (el) => { critByCode(marcoById(el.dataset.m), el.dataset.code).desc = el.value.trim(); save(); },
-    cPeso: (el) => {
-      const c = critByCode(marcoById(el.dataset.m), el.dataset.code); const v = parseNum(el.value);
-      if (v == null || Number.isNaN(v) || v < 0) { toast('El peso debe ser un número (0 para no contarlo)'); el.value = fmtIn(c.peso); return; }
-      c.peso = v; save();
-    },
     finalMode: (el) => { S.settings.finalMode = el.value; save(); render(); },
     redModo: (el) => {
       const rd = S.settings.redondeo, k = el.dataset.k;
@@ -2152,11 +2156,12 @@
     // Criterios usados por cada grupo, con su texto
     const usados = [...new Set(S.grupos.map((g) => g.marcoId))].map(marcoById).filter(Boolean);
     usados.forEach((m) => {
-      const pct = porPctCrit(m), pc = calcDe(m).pctCrit;
-      const modo = pct ? 'Nota de la evaluación: media de los criterios según su porcentaje en cada evaluación' : 'Nota de la evaluación: media de los criterios según su peso';
-      sheets.push({ name: 'Criterios ' + marcoCorto(m), widths: [8, 120, ...(pct ? [8, 8, 8] : [6])],
-        rows: [['Criterio', 'Descripción', ...(pct ? EVALS.map((e) => `% ${EVAL_SHORT[e]}`) : ['Peso'])],
-          ...sortedCrits(m).map((c) => [c.code, c.desc || '', ...(pct ? EVALS.map((e) => (tienePct(pc[e][c.code]) ? r2(Number(pc[e][c.code])) : '')) : [Number(c.peso)])]),
+      // % de cada criterio en cada evaluación (el escrito o el reparto igual); vacío si no se evalúa
+      const pctEn = (code, e) => (critsMarcoEval(m, e).includes(code) ? r2(pesoCritEn(m, code, e)) : '');
+      const modo = `Nota de la evaluación: media de los criterios según su porcentaje. ${EVALS.map((e) => `${EVAL_SHORT[e]}: ${pctManual(m, e) ? 'porcentajes escritos' : 'todos por igual'}`).join(' · ')}`;
+      sheets.push({ name: 'Criterios ' + marcoCorto(m), widths: [8, 120, 8, 8, 8],
+        rows: [['Criterio', 'Descripción', ...EVALS.map((e) => `% ${EVAL_SHORT[e]}`)],
+          ...sortedCrits(m).map((c) => [c.code, c.desc || '', ...EVALS.map((e) => pctEn(c.code, e))]),
           [], ['', modo]] });
     });
     const bytes = XLSX.build(sheets);
@@ -2432,15 +2437,16 @@
   function filasCriterios(r, marco, ev = null) {
     let sinPeso = 0;
     const items = [];
-    const pct = porPctCrit(marco);
-    const fw = (w) => (pct && ev != null ? fmtPct(w) : fmtW(w));
+    const fw = (w) => (ev != null ? fmtPct(w) : fmtW(w));
     const filas = sortedCrits(marco).filter((c) => r.crits[c.code]).map((c) => {
       const v = r.crits[c.code].nota, w = pesoCritEn(marco, c.code, ev);
-      if (!(w > 0)) { sinPeso++; return filaExpl(esc(c.code), `${pct ? '0 %' : 'Peso 0'}: no cuenta`, pct && ev != null ? '0 %' : '0', fmt(v), true); }
+      if (!(w > 0)) { sinPeso++; return filaExpl(esc(c.code), '0 %: no cuenta', ev != null ? '0 %' : '0', fmt(v), true); }
       items.push({ v, w });
       return filaExpl(esc(c.code), esc(c.desc || ''), fw(w), fmt(v));
     }).join('');
-    const sinNota = sortedCrits(marco).filter((c) => !r.crits[c.code]).length;
+    // Criterios que se evalúan en el periodo pero en los que este alumno no tiene nota
+    const evaluados = ev != null ? critsMarcoEval(marco, ev) : EVALS.flatMap((e) => critsMarcoEval(marco, e));
+    const sinNota = [...new Set(evaluados)].filter((code) => !r.crits[code]).length;
     return { filas, items, sinPeso, sinNota };
   }
 
@@ -2450,12 +2456,12 @@
     if (r.nota == null) return '';
     const titulo = popHead(`${conBoletin ? 'Boletín' : 'Nota'} · ${EVAL_NAME[ev]}`, esc(a.nombre));
     const f = filasCriterios(r, marco, ev);
-    const pct = porPctCrit(marco);
+    const manual = pctManual(marco, ev);
     return titulo + `<div class="pop-body expl">
-      <p class="expl-note">Cada criterio es la media de sus notas en las pruebas de la evaluación. Pulsa una nota de criterio en la tabla para ver sus pruebas.</p>
-      ${tablaExpl('Criterio', f.filas, pct ? '%' : 'Peso')}
-      <p class="expl-calc">Media ponderada por el ${pct ? 'porcentaje' : 'peso'} de cada criterio: ${cuenta(f.items)} = <b>${fmt(r.nota)}</b></p>
-      ${f.sinNota ? `<p class="expl-note">${f.sinNota === 1 ? 'El criterio sin nota no cuenta' : `Los ${f.sinNota} criterios sin nota no cuentan`} (no son un 0)${pct ? ': su porcentaje se reparte entre los demás' : ''}.</p>` : ''}
+      <p class="expl-note">Cada criterio es la media de sus notas en las pruebas de la evaluación${manual ? ', y cuenta el porcentaje que se le ha dado' : '; todos cuentan igual'}. Pulsa una nota de criterio en la tabla para ver sus pruebas.</p>
+      ${tablaExpl('Criterio', f.filas, '%')}
+      <p class="expl-calc">${manual ? 'Media ponderada por el porcentaje de cada criterio' : 'Media de los criterios'}: ${cuenta(f.items)} = <b>${fmt(r.nota)}</b></p>
+      ${f.sinNota ? `<p class="expl-note">${f.sinNota === 1 ? 'El criterio sin nota no cuenta' : `Los ${f.sinNota} criterios sin nota no cuentan`} (no son un 0): su porcentaje se reparte entre los demás.</p>` : ''}
       ${lineaBoletin(r.nota, ev, a, marco, conBoletin)}
     </div>`;
   }
@@ -2470,7 +2476,7 @@
       return popHead(`${titulo} · evaluación continua`, esc(a.nombre)) + `<div class="pop-body expl">
         <p class="expl-note">Cada criterio se calcula con todas las pruebas del curso.</p>
         ${tablaExpl('Criterio', f.filas)}
-        <p class="expl-calc">Media ponderada por el peso de cada criterio: ${cuenta(f.items)} = <b>${fmt(fin.nota)}</b></p>
+        <p class="expl-calc">Media de los criterios, cada uno según su porcentaje en cada evaluación y el peso de la evaluación: ${cuenta(f.items)} = <b>${fmt(fin.nota)}</b></p>
         ${lineaBoletin(fin.nota, 'F', a, marco, conBoletin)}
       </div>`;
     }
