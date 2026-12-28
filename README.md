@@ -42,6 +42,7 @@ Lo pesado de evaluar por criterios no es poner la nota de un examen, sino saber 
 - **Nota del boletín** con la regla que elijas, distinta para cada evaluación y para la final: redondear (desde ,50), académico (desde ,75), truncar, siempre hacia arriba o desde el decimal que quieras. A la final puede pasar la nota exacta de cada evaluación o la del boletín.
 - **Pulsa una nota** en Resultados para ver de dónde sale, con la cuenta hecha. Pulsando el boletín de un alumno se puede **ajustar a mano**, con su motivo (queda marcado ✎).
 - **Término de la calificación** (IN, SU, BI, NT, SB) junto al boletín, de serie en ESO.
+- **Observaciones de cada alumno** (adaptaciones, seguimiento…), con una marca 📝 junto a su nombre al calificar y en Resultados. No salen en el Excel exportado.
 - **Importar alumnos** desde una plantilla Excel o pegando una lista.
 - **Exportar a Excel** las notas de cada grupo por evaluación, la final, las notas de cada prueba y los criterios usados.
 - **Contraseña opcional** que cifra los datos y las copias, con bloqueo automático.

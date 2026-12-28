@@ -23,7 +23,7 @@
   --toast-bg: #1d2130;
   color-scheme: light;
   --radius: 12px;
-  --maxw: 1680px;  /* ancho máximo del contenido en ordenador */
+  --maxw: 2400px;  /* ancho máximo del contenido (solo para pantallas enormes) */
   --ctl: 36px;      /* altura de botones, campos, desplegables y selectores */
   --ctl-sm: 30px;   /* botones de icono dentro de listas */
   --shadow: 0 1px 2px rgba(20, 30, 60, .06), 0 4px 14px rgba(20, 30, 60, .05);
@@ -525,3 +525,25 @@ table.ptabla td.c-acc { text-align: right; width: 1%; }
   table.ptabla .c-grupos, table.ptabla .c-crits, table.ptabla .barra { display: none; }
   table.ptabla th, table.ptabla td { padding: 7px 6px; }
 }
+
+/* ---------- Observaciones de los alumnos y aprovechar pantallas anchas (1.8.0) ---------- */
+@media (min-width: 1280px) {
+  .top-inner, main { padding-left: clamp(28px, 2.5vw, 56px); padding-right: clamp(28px, 2.5vw, 56px); }
+}
+.alist { max-height: calc(100vh - 330px); min-height: 200px; }
+.alist li, .alist-h { display: grid; grid-template-columns: minmax(180px, 320px) minmax(0, 1fr) auto; gap: 8px; align-items: start; }
+.alist-h { padding: 0 6px 4px 10px; font-size: .75rem; text-transform: uppercase; letter-spacing: .5px; color: var(--ink-3); }
+.alist-h .muted { text-transform: none; letter-spacing: 0; }
+.alist li input { width: 100%; }
+.alist li textarea { width: 100%; min-height: var(--ctl-sm); resize: vertical; padding: 4px 8px; font-size: .88rem; line-height: 1.35;
+  border-color: transparent; background: transparent; field-sizing: content; max-height: 9em; }
+.alist li textarea:hover, .alist li textarea:focus { border-color: var(--line); background: var(--card); }
+.alist li textarea:placeholder-shown { color: var(--ink-3); }
+@media (max-width: 700px) {
+  .alist li, .alist-h { grid-template-columns: minmax(0, 1fr) auto; }
+  .alist li textarea { grid-column: 1; }
+  .alist-h span:last-child { display: none; }
+}
+.obsmark { font-size: .8em; cursor: help; margin-left: 4px; }
+.ficha-obs { margin: 10px 0 4px; }
+.ficha-obs textarea { width: 100%; font-size: .9rem; line-height: 1.4; }

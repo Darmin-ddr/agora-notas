@@ -242,6 +242,8 @@
   const critByCode = (m, code) => (m ? m.criterios.find((c) => c.code === code) : null);
   const compName = (m, n) => (m && m.comps && m.comps[n] ? m.comps[n].nombre : '');
   const marcoCorto = (m) => (m ? m.nombre.replace(/^.*·\s*/, '') : '');
+  // Marca de observaciones junto al nombre del alumno (el texto, al pasar el ratón o al pulsar en la ficha)
+  const marcaObs = (a) => (a && a.obs ? ` <span class="obsmark" title="${esc(a.obs)}" aria-label="Tiene observaciones">📝</span>` : '');
 
   /* Cómo se calcula la nota de la evaluación en cada materia (m.calc): siempre a partir de
    * los criterios (LOMLOE). Cada criterio cuenta su porcentaje en cada evaluación:
@@ -956,7 +958,7 @@
         return `<td class="in"><input type="text" inputmode="decimal" autocomplete="off" value="${fmtIn(v)}" data-a="${a.id}" data-q="${c.id}" data-max="${c.max}" data-r="${r}" data-c="${ci}" aria-label="${esc(a.nombre)} · ${esc(c.label)}"></td>`;
       }).join('');
       const tot = notaPrueba(p, a.id);
-      return `<tr><td class="name" title="${esc(a.nombre)}">${esc(a.nombre)}</td>${cells}${global ? '' : `<td class="tot ${gradeClass(tot?.total)}" data-tot="${a.id}">${fmt(enEscala(p, tot?.total))}</td>`}</tr>`;
+      return `<tr><td class="name" title="${esc(a.nombre + (a.obs ? '\n' + a.obs : ''))}">${esc(a.nombre)}${marcaObs(a)}</td>${cells}${global ? '' : `<td class="tot ${gradeClass(tot?.total)}" data-tot="${a.id}">${fmt(enEscala(p, tot?.total))}</td>`}</tr>`;
     }).join('');
 
     const foot = `<tr><td class="name">Media</td>${cols.map((c) => `<td data-avg="${c.id}">${colAvg(p, g, c.id)}</td>`).join('')}${global ? '' : `<td data-avg="tot">${totAvg(p, g)}</td>`}</tr>`;
@@ -1065,7 +1067,7 @@
     }
     const head = `<tr><th class="name">Alumno/a</th>${all.map((c) => thCrit(marco, c, evaluado.has(c), `Sin evaluar en ninguna prueba de la ${EVAL_NAME[ev]}`)).join('')}<th class="tot">Nota</th><th class="tot">Boletín</th></tr>`;
     const rows = res.map(({ a, r }) => `<tr>
-      <td class="name"><button data-act="ficha" data-id="${a.id}">${esc(a.nombre)}</button></td>
+      <td class="name"><button data-act="ficha" data-id="${a.id}">${esc(a.nombre)}</button>${marcaObs(a)}</td>
       ${all.map((c) => { const v = r.crits[c]?.nota; return v == null ? tdVacio(evaluado.has(c)) : `<td class="${gradeClass(v)}">${nbtn(fmt(v), { k: 'crit', a: a.id, ev, c })}</td>`; }).join('')}
       <td class="tot ${gradeClass(r.nota)}">${bloqueo ? '<span class="g-fail" title="Revisa los porcentajes">!</span>' : nbtn(fmt(r.nota), { k: 'ev', a: a.id, ev })}</td>
       ${bloqueo ? '<td class="tot"></td>' : tdBoletin(a, r.nota, ev, marco, { k: 'bol', a: a.id, ev })}</tr>`).join('');
@@ -1110,7 +1112,7 @@
     const evaluado = new Set(all.filter((c) => res.some((x) => x.r.crits[c])));
     const head = `<tr><th class="name">Alumno/a</th>${EVALS.map((e) => `<th>${EVAL_SHORT[e]}</th>`).join('')}${all.map((c) => evaluado.has(c) ? `<th class="dim" title="Nota del criterio en todo el curso">${esc(c)}</th>` : thCrit(marco, c, false, 'Sin evaluar en ninguna prueba del curso', 'dim')).join('')}<th class="tot">Final</th><th class="tot">Boletín</th></tr>`;
     const rows = res.map(({ a, r }) => `<tr>
-      <td class="name"><button data-act="ficha" data-id="${a.id}">${esc(a.nombre)}</button></td>
+      <td class="name"><button data-act="ficha" data-id="${a.id}">${esc(a.nombre)}</button>${marcaObs(a)}</td>
       ${EVALS.map((e) => `<td class="${gradeClass(r.evs[e].nota)}">${nbtn(fmt(r.evs[e].nota), { k: 'ev', a: a.id, ev: e })}</td>`).join('')}
       ${all.map((c) => { const v = r.crits[c]?.nota; return v == null ? tdVacio(evaluado.has(c)) : `<td class="dim">${nbtn(fmt(v), { k: 'crit', a: a.id, ev: 'C', c })}</td>`; }).join('')}
       <td class="tot ${gradeClass(r.nota)}">${bloq ? '<span class="g-fail" title="Revisa los porcentajes">!</span>' : nbtn(fmt(r.nota), { k: 'fin', a: a.id })}</td>${bloq ? '<td class="tot"></td>' : tdBoletin(a, r.nota, 'F', marco, { k: 'bolF', a: a.id })}</tr>`).join('');
@@ -1149,6 +1151,8 @@
         ${EVALS.map((e) => `<div><small>${EVAL_SHORT[e]}</small><b class="${fin.evs[e].nota < 5 ? 'g-fail' : ''}">${fmt(fin.evs[e].nota) || '—'}</b></div>`).join('')}
         <div><small>Final</small><b class="${fin.nota < 5 ? 'g-fail' : ''}">${fmt(fin.nota) || '—'}</b></div>
       </div>
+      <label class="field ficha-obs">Observaciones
+        <textarea rows="3" data-ch="aObs" data-g="${g.id}" data-id="${a.id}" placeholder="Adaptaciones, seguimiento, acuerdos con la familia…">${esc(a.obs || '')}</textarea></label>
       ${evRows ? `<table class="ficha-crit">${evRows}</table>` : '<p class="muted">Sin notas todavía.</p>'}`);
   }
 
@@ -1207,7 +1211,8 @@
           <h3>Alumnos <span class="pill grey">${g.alumnos.length}</span></h3>
           ${g.alumnos.length > 1 ? `<button class="btn sm" data-act="sortAl" data-id="${g.id}">Ordenar A-Z</button>` : ''}
         </div>
-        ${g.alumnos.length ? `<ul class="alist">${g.alumnos.map((a) => `<li><input type="text" value="${esc(a.nombre)}" data-ch="aNombre" data-g="${g.id}" data-id="${a.id}" aria-label="Nombre"><button class="btn icon ghost danger" data-act="delAl" data-g="${g.id}" data-id="${a.id}" title="Eliminar a ${esc(a.nombre)}">✕</button></li>`).join('')}</ul>`
+        ${g.alumnos.length ? `<div class="alist-h"><span>Nombre</span><span>Observaciones <span class="muted">(adaptaciones, seguimiento…; solo en este dispositivo)</span></span></div>
+          <ul class="alist">${g.alumnos.map((a) => `<li><input type="text" value="${esc(a.nombre)}" data-ch="aNombre" data-g="${g.id}" data-id="${a.id}" aria-label="Nombre"><textarea rows="1" data-ch="aObs" data-g="${g.id}" data-id="${a.id}" placeholder="Sin observaciones" aria-label="Observaciones de ${esc(a.nombre)}">${esc(a.obs || '')}</textarea><button class="btn icon ghost danger" data-act="delAl" data-g="${g.id}" data-id="${a.id}" title="Eliminar a ${esc(a.nombre)}">✕</button></li>`).join('')}</ul>`
           : '<p class="muted small">Este grupo no tiene alumnos.</p>'}
         <details ${g.alumnos.length ? '' : 'open'}>
           <summary class="small" style="cursor:pointer;font-weight:600">Añadir alumnos pegando una lista</summary>
@@ -1819,6 +1824,16 @@
       if (compartidas.length && !confirm(`${g.nombre} comparte ${compartidas.length} prueba(s) con grupos de otra materia. Se quitará de esas pruebas (sus notas en ellas dejarán de contar). ¿Continuar?`)) { el.value = g.marcoId; return; }
       compartidas.forEach((p) => (p.grupos = p.grupos.filter((x) => x !== g.id)));
       g.marcoId = el.value; save(); render();
+    },
+    aObs: (el) => {
+      const a = grupoById(el.dataset.g).alumnos.find((x) => x.id === el.dataset.id);
+      const v = el.value.trim();
+      const primera = v && !S.grupos.some((g) => g.alumnos.some((x) => x.obs));
+      if (v) a.obs = v; else delete a.obs;
+      ui.obsCambiada = true;
+      save();
+      // La marca 📝 de las tablas se actualiza al cerrar la ficha o cambiar de pantalla
+      if (primera && !CLAVE) toast('Las observaciones son datos sensibles: protégelas con una contraseña en Ajustes → Contraseña');
     },
     aNombre: (el) => {
       const a = grupoById(el.dataset.g).alumnos.find((x) => x.id === el.dataset.id);
@@ -2716,7 +2731,10 @@
     m.innerHTML = `<div class="box">${html}</div>`;
     m.hidden = false;
   }
-  function closeModal() { const m = $('#modal'); m.hidden = true; m.innerHTML = ''; }
+  function closeModal() {
+    const m = $('#modal'); m.hidden = true; m.innerHTML = '';
+    if (ui.obsCambiada) { ui.obsCambiada = false; render(); } // la marca 📝 de las tablas
+  }
 
   /* =========================================================
    * Datos de ejemplo

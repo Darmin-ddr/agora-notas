@@ -5,6 +5,14 @@ Historial de cambios de Ágora · notas. La app muestra este mismo archivo en su
 <!-- Formato: cada versión empieza con «## X.Y.Z — AAAA-MM-DD» y sigue con una lista de «- ».
      Añade las versiones nuevas arriba y sube el mismo número en js/version.js. -->
 
+## 1.8.0 — 2026-12-28
+
+- **Observaciones de cada alumno**: un campo de texto libre (adaptaciones, seguimiento, acuerdos con la familia…). Se escribe en su ficha, pulsando su nombre en Resultados, o en *Ajustes → Grupos y alumnos*, al lado de su nombre.
+- Quien tiene observaciones lleva un 📝 junto a su nombre en **Calificar** y **Resultados**; al pasar el ratón se leen.
+- Son datos sensibles: van cifradas con el resto si tienes contraseña (la app te lo recuerda la primera vez) y viajan en las copias de seguridad, pero **no** en el Excel exportado.
+- **La app aprovecha todo el ancho** en pantallas grandes: antes el contenido se quedaba en 1680 píxeles con márgenes vacíos a los lados.
+- *Grupos y alumnos*: la lista de alumnos ocupa la altura de la pantalla en vez de un recuadro pequeño.
+
 ## 1.7.0 — 2026-12-28
 
 - **Un solo sistema para decidir cuánto cuenta cada criterio: su porcentaje en cada evaluación** (*Ajustes → Criterios*). Desaparece la elección entre «peso» y «porcentaje».
