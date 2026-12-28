@@ -5,6 +5,11 @@ Historial de cambios de Ágora · notas. La app muestra este mismo archivo en su
 <!-- Formato: cada versión empieza con «## X.Y.Z — AAAA-MM-DD» y sigue con una lista de «- ».
      Añade las versiones nuevas arriba y sube el mismo número en js/version.js. -->
 
+## 1.10.0 — 2026-12-29
+
+- **Manual de uso** dentro de la app: pulsa **?** arriba y se abre en la parte que explica la pantalla en la que estás. Incluye *Empezar en 10 minutos* (con capturas), *Cómo hago para…* (las tareas de cada día), cómo se calculan las notas con un ejemplo hecho a mano, cerrar el curso, privacidad y copias, preguntas frecuentes y una **chuleta de una página** para imprimir y repartir.
+- Funciona **sin conexión**, como la app, y se puede **imprimir** entero o solo la chuleta.
+
 ## 1.9.0 — 2026-12-29
 
 - **Cerrar el curso** (*Ajustes → Datos y copias*). Al terminar el curso, se guarda en un **archivo de cursos cerrados** y empiezas el siguiente:

@@ -1457,6 +1457,7 @@
           <button class="btn danger" data-act="reset">Borrar todo</button>
         </div>
       </div>
+      <p class="small"><button class="linkbtn" data-act="manual" data-s="empezar">Manual de uso</button>: cómo se usa la app, cómo se calculan las notas y una chuleta para imprimir.</p>
       <p class="small muted">Ágora · notas · <button class="linkbtn" data-act="novedades">versión ${esc(window.APP_VERSION || '')}</button>${self.APP_BUILD && self.APP_BUILD !== '__BUILD__' ? ` · publicación <code>${esc(self.APP_BUILD)}</code>` : ' · copia local'}</p>
     </div>`;
   }
@@ -1573,7 +1574,17 @@
     save(); render();
   }
 
+  // Sección del manual que corresponde a la pantalla actual
+  function seccionManual() {
+    if (ARCH) return 'cerrar-curso';
+    if (ui.tab === 'pruebas') return ui.pruebaId ? 'pruebas' : 'peso-real';
+    if (ui.tab === 'calificar') return 'calificar';
+    if (ui.tab === 'resultados') return 'resultados';
+    return { grupos: 'grupos', criterios: 'porcentajes', calculo: 'final', datos: 'copias', seguridad: 'contrasena', apariencia: 'que-es' }[ui.cfgTab] || 'empezar';
+  }
+
   const actions = {
+    manual: (d) => window.open('manual.html#' + (d.s || seccionManual()), '_blank', 'noopener'),
     abrirCerrarCurso: () => abrirCerrarCurso(),
     cerrarCursoOk: () => cerrarCurso(),
     verCurso: (d) => verCurso(d.id),

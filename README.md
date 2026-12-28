@@ -4,6 +4,8 @@
 
 ### 👉 [Abrir Ágora · notas](https://darmin-ddr.github.io/agora-notas/)
 
+📖 [Manual de uso](https://darmin-ddr.github.io/agora-notas/manual.html) · también dentro de la app, con el botón **?**.
+
 Funciona en el navegador del ordenador, la tableta o el móvil, y se puede instalar como una app. Gratis, sin cuentas y sin anuncios. Las notas no salen de tu dispositivo.
 
 ## Qué es
