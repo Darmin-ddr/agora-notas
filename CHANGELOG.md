@@ -5,6 +5,16 @@ Historial de cambios de Ágora · notas. La app muestra este mismo archivo en su
 <!-- Formato: cada versión empieza con «## X.Y.Z — AAAA-MM-DD» y sigue con una lista de «- ».
      Añade las versiones nuevas arriba y sube el mismo número en js/version.js. -->
 
+## 1.9.0 — 2026-12-29
+
+- **Cerrar el curso** (*Ajustes → Datos y copias*). Al terminar el curso, se guarda en un **archivo de cursos cerrados** y empiezas el siguiente:
+  - **con la misma configuración** (criterios con tu redacción, reglas del boletín, pesos de las evaluaciones y los grupos con su nombre, sin alumnos), y si quieres también con las **pruebas sin notas** para reutilizarlas;
+  - o **de cero**.
+  Antes de cerrar se descarga siempre una copia de seguridad.
+- **Consultar un curso cerrado**: elígelo en el selector de curso, arriba. Se ve todo (Resultados, fichas, de dónde sale cada nota, pruebas) y se puede **imprimir y exportar a Excel**, pero **no se puede cambiar nada**; un aviso lo recuerda. Para corregir algo, «Permitir cambios» (con confirmación) y después «Terminar de corregir».
+- Cada curso cerrado se puede **guardar como copia aparte** (para abrirlo en otro dispositivo) o **borrar** del archivo cuando ya no haga falta conservarlo.
+- Los cursos cerrados van en la **copia de seguridad** y cifrados con la contraseña, como el resto. La app avisa si el espacio del navegador empieza a llenarse.
+
 ## 1.8.1 — 2026-12-28
 
 - Los **pesos de criterio** de versiones anteriores (si eran distintos de 1) se respetan en el reparto automático de cada evaluación (aparece «Según los pesos anteriores»), también en las evaluaciones nuevas. Antes solo se convertían en las evaluaciones que ya tenían pruebas, y en datos de antes de la 1.4.0 se perdían.

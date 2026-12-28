@@ -46,6 +46,7 @@ Lo pesado de evaluar por criterios no es poner la nota de un examen, sino saber 
 - **Importar alumnos** desde una plantilla Excel o pegando una lista.
 - **Exportar a Excel** las notas de cada grupo por evaluación, la final, las notas de cada prueba y los criterios usados.
 - **Contraseña opcional** que cifra los datos y las copias, con bloqueo automático.
+- **Cerrar el curso**: el curso terminado pasa a un archivo de consulta (solo lectura, con impresión y exportación a Excel) y el nuevo empieza con la misma configuración o de cero.
 - **Copia de seguridad** en un archivo, que sirve también para pasar los datos del ordenador al móvil.
 - **Se instala como una app** (botón *Instalar*) y **funciona sin conexión**; se actualiza sola cuando hay una versión nueva.
 - **Modo claro y oscuro**, automático o a elegir.

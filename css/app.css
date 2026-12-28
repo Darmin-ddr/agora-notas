@@ -547,3 +547,19 @@ table.ptabla td.c-acc { text-align: right; width: 1%; }
 .obsmark { font-size: .8em; cursor: help; margin-left: 4px; }
 .ficha-obs { margin: 10px 0 4px; }
 .ficha-obs textarea { width: 100%; font-size: .9rem; line-height: 1.4; }
+
+/* ---------- Cerrar el curso y cursos cerrados (1.9.0) ---------- */
+#app [hidden], #modal [hidden], #popover [hidden] { display: none !important; }
+.cursopick select { height: var(--ctl-sm); font-size: .85rem; font-weight: 600; max-width: 220px; }
+body.archivo .cursopick select { border-color: var(--ambre); background: var(--ambre-soft); }
+.archbanner { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 10px 14px; margin-bottom: 14px; border-radius: 10px;
+  background: var(--ambre-soft); border: 1px solid color-mix(in srgb, var(--ambre) 45%, transparent); color: var(--ink); }
+.archbanner.edit { background: var(--rouge-soft); border-color: color-mix(in srgb, var(--rouge) 45%, transparent); }
+.archbanner .archico { font-size: 1.4rem; }
+body.archivo main { box-shadow: inset 0 3px 0 var(--ambre); }
+table.archtable { width: 100%; border-collapse: collapse; }
+table.archtable td { padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+table.archtable td small { display: block; color: var(--ink-3); }
+table.archtable td.acc { text-align: right; white-space: nowrap; }
+@media (max-width: 560px) { table.archtable td.acc { white-space: normal; } .cursopick { order: 2; } }
+@media print { .cursopick { display: none; } }

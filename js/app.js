@@ -30,6 +30,7 @@
       marcos: marcosOficiales(),
       grupos: [],
       pruebas: [],
+      archivo: [],
       updated: null,
       lastBackup: null
     };
@@ -109,6 +110,11 @@
     });
     s.grupos.forEach((g) => { g.alumnos = g.alumnos || []; if (!s.marcos.some((m) => m.id === g.marcoId)) g.marcoId = guessMarco(g.nombre, s.marcos); });
     s.pruebas.forEach((p) => { p.notas = p.notas || {}; p.preguntas = p.preguntas || []; p.grupos = p.grupos || []; if (p.peso == null) p.peso = 1; if (!(p.sobre > 0)) p.sobre = 10; });
+    // Cursos cerrados: cada uno se migra como un curso más (sin su propio archivo)
+    s.archivo = (Array.isArray(s.archivo) ? s.archivo : []).filter((a) => a && a.datos).map((a) => {
+      const d = migrate(Object.assign({}, a.datos, { archivo: [] }));
+      return { id: a.id || uid(), nombre: a.nombre || d.curso || 'Curso cerrado', cerrado: a.cerrado || null, datos: soloCurso(d) };
+    });
     s.version = 2;
     return s;
   }
@@ -143,10 +149,34 @@
   let claveGen = 0;            // cambia al activar, cambiar o quitar la contraseña
   let escrituras = Promise.resolve();
 
+  /* Cursos cerrados (archivo). Viven dentro de los mismos datos (S.archivo: [{ id, nombre, cerrado,
+   * datos: { curso, settings, marcos, grupos, pruebas } }]), así que se cifran, se copian y se migran
+   * con todo lo demás. Para consultar uno, S pasa a ser una vista de ese curso y los datos de verdad
+   * quedan en RAIZ; ARCH dice cuál se está viendo y si se permite corregirlo. */
+  let RAIZ = null;
+  let ARCH = null;             // { id, editable } mientras se consulta un curso cerrado
+  const raiz = () => (ARCH ? RAIZ : S);
+  const soloLectura = () => !!(ARCH && !ARCH.editable);
+  const CAMPOS_CURSO = ['curso', 'settings', 'marcos', 'grupos', 'pruebas'];
+  const soloCurso = (x) => Object.fromEntries(CAMPOS_CURSO.map((k) => [k, x[k]]));
+  const LIMITE_AVISO = 3.5e6;  // caracteres: el navegador suele permitir unos 5 millones por web
+  let avisoEspacio = false;
+
   function save() {
     if (!S) return;
-    S.updated = Date.now();
-    const json = JSON.stringify(S);
+    if (ARCH) {
+      if (!ARCH.editable) return; // solo consulta
+      const e = (RAIZ.archivo || []).find((x) => x.id === ARCH.id);
+      if (e) e.datos = soloCurso(S);
+    }
+    const root = raiz();
+    root.updated = Date.now();
+    if (ARCH) S.updated = root.updated;
+    const json = JSON.stringify(root);
+    if (json.length > LIMITE_AVISO && !avisoEspacio) {
+      avisoEspacio = true;
+      setTimeout(() => alert('Los datos ocupan ya mucho espacio en este dispositivo. Guarda una copia y borra los cursos cerrados que ya no necesites consultar (Ajustes → Datos y copias).'), 0);
+    }
     if (CLAVE) {
       // Guardado cifrado (asíncrono, en orden). Si la contraseña cambia mientras tanto, se descarta.
       const clave = CLAVE, gen = claveGen;
@@ -162,6 +192,12 @@
       }
     }
     renderBackupBadge();
+  }
+
+  // Volver al curso actual (si se estaba consultando uno cerrado). Antes de sustituir S por otros datos.
+  function salirArchivo() {
+    if (!ARCH) return;
+    S = RAIZ; RAIZ = null; ARCH = null;
   }
 
   const ui = {
@@ -593,9 +629,12 @@
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === ui.tab));
     const app = $('#app');
     const views = { pruebas: viewPruebas, calificar: viewCalificar, resultados: viewResultados, config: viewConfig };
-    app.innerHTML = (views[ui.tab] || viewPruebas)();
-    if (ui.tab === 'config' && ui.cfgTab === 'datos') fillPersistStatus();
+    app.innerHTML = bannerArchivo() + (views[ui.tab] || viewPruebas)();
+    document.body.classList.toggle('archivo', !!ARCH);
+    aplicarSoloLectura(app);
+    if (ui.tab === 'config' && ui.cfgTab === 'datos' && !ARCH) fillPersistStatus();
     renderBackupBadge();
+    renderCursoPick();
   }
 
   function go(tab) {
@@ -611,9 +650,10 @@
     if (!S) { el.textContent = 'Bloqueada'; el.className = 'sub'; return; }
     const hasData = S.pruebas.length || S.grupos.length;
     if (!hasData) { el.textContent = S.curso ? S.curso : 'Filosofía · evaluación por criterios'; el.className = 'sub'; return; }
-    if (!S.lastBackup) { el.textContent = 'Sin copia de seguridad'; el.className = 'sub warn'; return; }
-    const days = Math.floor((Date.now() - S.lastBackup) / 86400000);
-    const pending = S.updated && S.updated > S.lastBackup;
+    const R = raiz();
+    if (!R.lastBackup) { el.textContent = 'Sin copia de seguridad'; el.className = 'sub warn'; return; }
+    const days = Math.floor((Date.now() - R.lastBackup) / 86400000);
+    const pending = R.updated && R.updated > R.lastBackup;
     const when = days === 0 ? 'hoy' : days === 1 ? 'ayer' : `hace ${days} días`;
     el.textContent = `Última copia: ${when}` + (pending ? ' · hay cambios sin copiar' : '');
     el.className = 'sub' + (pending && days >= 7 ? ' warn' : '');
@@ -864,6 +904,7 @@
   // Las preguntas sin criterio solo se avisan en el editor: a veces son a propósito
   // (p. ej. puntos de presentación) y no deben frenar cada vez.
   function preCalificar(p) {
+    if (soloLectura()) { ui.calPruebaId = p.id; return go('calificar'); }
     const avisos = avisosPrueba(p).filter((a) => a.id !== 'criterios' && !(a.id === 'suma' && p.sumaAceptada === firmaSuma(p)));
     if (!avisos.length) { ui.calPruebaId = p.id; return go('calificar'); }
     // Sin criterios no se puede calificar: se vuelve a la prueba para marcarlos
@@ -1167,6 +1208,10 @@
   function viewConfig() {
     if (!CFG_TABS.some(([k]) => k === ui.cfgTab)) ui.cfgTab = 'grupos';
     const views = { grupos: cfgGrupos, criterios: cfgCriterios, calculo: cfgCalculo, datos: cfgDatos, seguridad: cfgSeguridad, apariencia: cfgApariencia };
+    if (ARCH) {
+      views.datos = cfgDatosArchivo;
+      views.seguridad = () => '<div class="card narrow"><p class="small">La contraseña protege todos los cursos a la vez. Para cambiarla, <button class="linkbtn" data-act="volverActual">vuelve al curso actual</button>.</p></div>';
+    }
     return `<nav class="subtabs" aria-label="Secciones de ajustes">${CFG_TABS.map(([k, t]) =>
       `<button class="${k === ui.cfgTab ? 'on' : ''}" data-act="cfgTab" data-t="${k}">${t}</button>`).join('')}</nav>
       ${views[ui.cfgTab]()}`;
@@ -1402,6 +1447,8 @@
         <button class="btn" data-act="exportXlsx">Exportar a Excel</button>
       </div>
       <hr class="sep">
+      ${cfgCursosCerrados()}
+      <hr class="sep">
       <div>
         <h3>Probar y empezar de cero</h3>
         <p class="small">Los datos de ejemplo y «Borrar todo» sustituyen todo lo que hay en este dispositivo. Guarda antes una copia.</p>
@@ -1527,10 +1574,24 @@
   }
 
   const actions = {
+    abrirCerrarCurso: () => abrirCerrarCurso(),
+    cerrarCursoOk: () => cerrarCurso(),
+    verCurso: (d) => verCurso(d.id),
+    volverActual: () => volverActual(),
+    permitirCambios: () => {
+      if (!ARCH) return;
+      if (!confirm('¿Permitir cambios en este curso cerrado? Úsalo solo para corregir algo (por ejemplo, una nota mal puesta). Los cambios se guardan en el curso cerrado.')) return;
+      ARCH.editable = true; render(); toast('Puedes corregir el curso. Pulsa «Terminar de corregir» al acabar.');
+    },
+    terminarCambios: () => { if (!ARCH) return; ARCH.editable = false; closeModal(); render(); toast('El curso vuelve a ser de solo consulta'); },
+    exportarCurso: (d) => exportarCurso(d.id),
+    borrarCurso: (d) => borrarCurso(d.id),
     go: (d) => go(d.tab),
     goCfg: (d) => { ui.cfgTab = d.t; localStorage.setItem(KEY + ':cfgTab', d.t); go('config'); },
     demo: () => {
-      if ((S.pruebas.length || S.grupos.length) && !confirm('Esto sustituye TODOS los datos actuales por datos de ejemplo. ¿Seguro?')) return;
+      const R = raiz();
+      if ((R.pruebas.length || R.grupos.length || (R.archivo || []).length) && !confirm(`Esto sustituye TODOS los datos actuales${(R.archivo || []).length ? ', también los cursos cerrados,' : ''} por datos de ejemplo. ¿Seguro?`)) return;
+      salirArchivo();
       S = demoState(); save(); go('resultados');
       toast('Datos de ejemplo cargados');
     },
@@ -1747,19 +1808,22 @@
       if (!confirm('Última confirmación: ¿borrar todo y empezar de cero?')) return;
       closeModal();
       claveGen++; CLAVE = null;
+      RAIZ = null; ARCH = null;
       try { localStorage.removeItem(KEY); } catch (e) { /* nada */ }
       S = defaultState(); save(); ui.cfgTab = 'datos'; go('config');
       toast('Datos borrados. Puedes cargar una copia de seguridad.');
     },
     reset: () => {
       if (!confirm('¿Borrar TODOS los datos de este dispositivo? Asegúrate de tener una copia de seguridad.')) return;
-      if (!confirm('Última confirmación: se borrarán grupos, alumnos, pruebas y notas' + (CLAVE ? ', y la contraseña.' : '.'))) return;
+      if (!confirm('Última confirmación: se borrarán grupos, alumnos, pruebas y notas' + ((raiz().archivo || []).length ? ', los cursos cerrados' : '') + (CLAVE ? ', y la contraseña.' : '.'))) return;
       claveGen++; CLAVE = null;
+      salirArchivo();
       S = defaultState(); save(); go('config');
     }
   };
 
   const changes = {
+    cursoSel: (el) => (el.value ? verCurso(el.value) : volverActual()),
     pNombre: (el) => { curP().nombre = el.value.trim(); save(); render(); },
     pFecha: (el) => { curP().fecha = el.value; save(); render(); },
     pEval: (el) => { curP().eval = Number(el.value); save(); render(); },
@@ -1903,18 +1967,31 @@
   /* =========================================================
    * Contraseña, bloqueo y copias cifradas
    * ========================================================= */
-  const nombreCopia = (sufijo) => `agora-notas_${(S.curso || 'copia').replace(/[^\w\-áéíóúñÁÉÍÓÚÑ]+/g, '_')}_${today()}${sufijo}.json`;
+  const nombreCopia = (sufijo, curso) => `agora-notas_${(curso || raiz().curso || 'copia').replace(/[^\w\-áéíóúñÁÉÍÓÚÑ]+/g, '_')}_${today()}${sufijo}.json`;
 
   async function guardarCopia(cifrada) {
-    S.lastBackup = Date.now();
-    save();
+    const R = raiz();
+    R.lastBackup = Date.now();
+    if (ARCH) S.lastBackup = R.lastBackup;
+    guardarRaiz();
     if (CLAVE && cifrada) {
-      const sobre = await Cifrado.cifrar(CLAVE, JSON.stringify(S));
+      const sobre = await Cifrado.cifrar(CLAVE, JSON.stringify(R));
       download(nombreCopia('_cifrada'), JSON.stringify(Object.assign({ app: 'agora-notas' }, sobre)), 'application/json');
     } else {
-      download(nombreCopia(''), JSON.stringify(S, null, 1), 'application/json');
+      download(nombreCopia(''), JSON.stringify(R, null, 1), 'application/json');
     }
     render();
+  }
+
+  // Guardar los datos aunque se esté consultando un curso cerrado en solo lectura
+  function guardarRaiz() {
+    if (!ARCH || ARCH.editable) return save();
+    const ed = ARCH.editable; ARCH.editable = true;
+    const e = (RAIZ.archivo || []).find((x) => x.id === ARCH.id);
+    const datos = e && e.datos;
+    save();
+    if (e) e.datos = datos; // en solo lectura, los datos del curso cerrado no cambian
+    ARCH.editable = ed;
   }
 
   function validaCopia(data) {
@@ -1930,6 +2007,7 @@
       let aviso = 'Copia cargada';
       // Una copia protegida en un dispositivo sin contraseña: se adopta la misma contraseña
       if (claveCopia && !CLAVE) { claveGen++; CLAVE = claveCopia; aviso = 'Copia cargada. Este dispositivo usa ahora la contraseña de la copia.'; }
+      salirArchivo();
       S = migrate(data); S.lastBackup = Date.now(); save(); render(); toast(aviso);
     } catch (e) { alert('No se ha podido cargar: ' + e.message); }
   }
@@ -1982,6 +2060,7 @@
   function bloquear() {
     if (!CLAVE) return;
     closeModal();
+    RAIZ = null; ARCH = null;
     S = null;
     CLAVE = null;
     render();
@@ -2108,6 +2187,238 @@
   });
 
   /* =========================================================
+   * Cerrar el curso y cursos cerrados (archivo)
+   * ========================================================= */
+  // Acciones y cambios que se permiten al consultar un curso cerrado (todo lo demás, no)
+  const LECTURA_ACT = new Set(['go', 'goCfg', 'selPrueba', 'pMarco', 'pEvalSel', 'volverPruebas', 'goPrueba', 'abrirPrueba', 'verPruebas',
+    'goPct', 'goCalificar', 'calGrupo', 'resGrupo', 'resEval', 'ficha', 'closeModal', 'closePopover', 'explica', 'critInfo', 'print',
+    'exportXlsx', 'cfgTab', 'cfgMarco', 'cfgGrupo', 'novedades', 'verGuia', 'instalar', 'guiaInstalar', 'guiaCopias', 'bloquear',
+    'verCurso', 'volverActual', 'permitirCambios', 'terminarCambios', 'exportarCurso', 'manual']);
+  const LECTURA_CH = new Set(['calPrueba', 'calGrupo', 'resGrupo', 'tema', 'cursoSel']);
+  const AVISO_LECTURA = 'Curso cerrado: solo consulta. Para corregir algo, pulsa «Permitir cambios».';
+
+  // En solo lectura: campos desactivados y botones de edición ocultos (en la pantalla, la ficha o el popover)
+  function aplicarSoloLectura(el) {
+    if (!el || !soloLectura()) return;
+    el.querySelectorAll('input, select, textarea').forEach((i) => {
+      if (i.closest('#calgrid') || !(i.dataset.ch && LECTURA_CH.has(i.dataset.ch))) i.disabled = true;
+    });
+    el.querySelectorAll('[data-act]').forEach((b) => {
+      if (LECTURA_ACT.has(b.dataset.act)) return;
+      if (b.classList.contains('chip')) b.disabled = true; // los criterios de cada pregunta se ven, pero no se cambian
+      else b.hidden = true;
+    });
+    el.querySelectorAll('label.btn').forEach((b) => { if (b.querySelector('input[type=file]')) b.hidden = true; });
+  }
+
+  const entradaArchivo = (id) => ((raiz() || {}).archivo || []).find((x) => x.id === id);
+  const fechaCierre = (t) => (t ? new Date(t).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
+  const tamano = (x) => { const n = JSON.stringify(x).length; return n > 1e6 ? `${fmt(n / 1e6, 1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`; };
+  function reiniciarVista() {
+    Object.assign(ui, { pruebaId: null, calPruebaId: null, calGrupoId: null, resGrupoId: null, cfgGrupoId: null, pruebasMarcoId: null, cfgMarcoId: null });
+    closeModal(); closePopover();
+  }
+
+  // Consultar un curso cerrado
+  function verCurso(id) {
+    salirArchivo();
+    const e = entradaArchivo(id);
+    if (!e) return render();
+    RAIZ = S;
+    S = Object.assign({ version: 2, archivo: RAIZ.archivo, lastBackup: RAIZ.lastBackup, updated: RAIZ.updated }, e.datos);
+    ARCH = { id, editable: false };
+    reiniciarVista();
+    go(ui.tab === 'config' ? 'resultados' : ui.tab);
+    toast(`Consultando «${e.nombre}» (curso cerrado)`);
+  }
+  function volverActual() {
+    salirArchivo();
+    reiniciarVista();
+    render();
+    toast('De vuelta al curso actual');
+  }
+
+  // Nombre del curso escolar de hoy (de septiembre a agosto) y el siguiente a uno dado
+  function cursoDeHoy() {
+    const d = new Date(), a = d.getMonth() >= 7 ? d.getFullYear() : d.getFullYear() - 1;
+    return `Curso ${a}-${String((a + 1) % 100).padStart(2, '0')}`;
+  }
+  function cursoSiguiente(nombre) {
+    const m = /(\d{4})\s*[-/]\s*(\d{2,4})/.exec(nombre || '');
+    if (!m) return '';
+    const a = Number(m[1]) + 1, b = String((a + 1) % 100).padStart(2, '0');
+    return nombre.replace(m[0], `${a}-${b}`);
+  }
+
+  function abrirCerrarCurso() {
+    if (ARCH) return;
+    const actual = S.curso || cursoDeHoy();
+    const siguiente = cursoSiguiente(actual) || cursoSiguiente(cursoDeHoy());
+    const nA = S.grupos.reduce((t, g) => t + g.alumnos.length, 0);
+    openModal(`<header><h2>Cerrar el curso</h2><button class="btn ghost" data-act="closeModal">✕</button></header>
+      <div class="stack">
+        <p class="small">El curso que tienes ahora (<b>${S.grupos.length} grupos, ${nA} alumnos, ${S.pruebas.length} pruebas</b>) pasa al <b>archivo de cursos cerrados</b>. Ahí podrás consultarlo, imprimirlo y exportarlo a Excel cuando quieras, pero no se podrá modificar sin pedirlo expresamente. Después empiezas el curso nuevo.</p>
+        <div class="form-grid">
+          <label class="field wide">Nombre del curso que cierras<input type="text" id="cc-nombre" value="${esc(actual)}" maxlength="60"></label>
+          <label class="field wide">Nombre del curso nuevo<input type="text" id="cc-nuevo" value="${esc(siguiente)}" placeholder="p. ej. Filosofía 2027-28" maxlength="60"></label>
+        </div>
+        <div>
+          <h3>¿Cómo empieza el curso nuevo?</h3>
+          <div class="radio-list">
+            <label><input type="radio" name="cc-modo" value="estructura" checked><span>Con la misma configuración<small>Los criterios (con tu redacción), las reglas del boletín, los pesos de las evaluaciones y los grupos con su nombre, <b>sin alumnos</b>.</small></span></label>
+            <label><input type="radio" name="cc-modo" value="cero"><span>De cero<small>Como una instalación nueva: criterios oficiales y ajustes por defecto. La contraseña se mantiene.</small></span></label>
+          </div>
+          <label class="check" style="margin-top:6px"><input type="checkbox" id="cc-pruebas"> <span>Copiar también las <b>pruebas, sin notas</b> (para reutilizar exámenes y trabajos), con los porcentajes de los criterios</span></label>
+        </div>
+        <p class="hint">Antes de cerrar se descarga una <b>copia de seguridad</b>${CLAVE ? ' cifrada' : ''} con todo. Guárdala en un sitio seguro.</p>
+        <p class="small error" id="cc-err" hidden></p>
+        <div class="row" style="justify-content:flex-end;gap:8px">
+          <button class="btn" data-act="closeModal">Cancelar</button>
+          <button class="btn primary" data-act="cerrarCursoOk">Guardar copia y cerrar el curso</button>
+        </div>
+      </div>`);
+    setTimeout(() => $('#cc-nombre')?.focus(), 0);
+  }
+
+  async function cerrarCurso() {
+    if (ARCH) return;
+    const nombre = $('#cc-nombre').value.trim(), nuevo = $('#cc-nuevo').value.trim();
+    const modo = ($('input[name="cc-modo"]:checked') || {}).value || 'estructura';
+    const conPruebas = $('#cc-pruebas').checked && modo === 'estructura';
+    const err = (m) => mostrarError('cc-err', m);
+    if (!nombre) return err('Ponle un nombre al curso que cierras (por ejemplo, «Filosofía 2026-27»).');
+    if (!nuevo) return err('Ponle un nombre al curso nuevo.');
+    if (nombre === nuevo) return err('El curso nuevo tiene que llamarse distinto del que cierras.');
+    if ((S.archivo || []).some((a) => a.nombre === nombre)) return err(`Ya hay un curso cerrado que se llama «${nombre}».`);
+    // 1. Copia de seguridad de todo, tal como está
+    S.curso = nombre;
+    await guardarCopia(true);
+    // 2. El curso pasa al archivo
+    const copia = (x) => JSON.parse(JSON.stringify(x));
+    const entrada = { id: uid(), nombre, cerrado: Date.now(), datos: copia(soloCurso(S)) };
+    // 3. El curso nuevo
+    const n = defaultState();
+    n.settings.autolock = S.settings.autolock;
+    if (modo === 'estructura') {
+      n.settings = copia(S.settings);
+      n.marcos = copia(S.marcos);
+      if (!conPruebas) n.marcos.forEach((m) => { if (m.calc) m.calc.pctCrit = { 1: {}, 2: {}, 3: {} }; });
+      const ids = {};
+      n.grupos = S.grupos.map((g) => { ids[g.id] = uid(); return { id: ids[g.id], nombre: g.nombre, marcoId: g.marcoId, alumnos: [] }; });
+      if (conPruebas) {
+        n.pruebas = S.pruebas.map((p) => {
+          const c = copia(p);
+          c.id = uid(); c.notas = {}; delete c.sumaAceptada;
+          c.grupos = c.grupos.map((g) => ids[g]).filter(Boolean);
+          c.preguntas.forEach((q) => (q.id = uid()));
+          return c;
+        });
+      }
+    }
+    n.curso = nuevo;
+    n.archivo = [...(S.archivo || []), entrada];
+    n.lastBackup = S.lastBackup;
+    S = migrate(n);
+    save();
+    reiniciarVista();
+    go(modo === 'estructura' ? 'config' : 'pruebas');
+    if (modo === 'estructura') { ui.cfgTab = 'grupos'; render(); }
+    toast(`«${nombre}» está en el archivo. Empieza «${nuevo}»${modo === 'estructura' ? ': importa los alumnos de cada grupo' : ''}.`);
+  }
+
+  // Un curso cerrado como copia independiente (se puede cargar en otro dispositivo)
+  async function exportarCurso(id) {
+    const e = entradaArchivo(id);
+    if (!e) return;
+    const datos = Object.assign({ version: 2, archivo: [], lastBackup: null, updated: Date.now() }, JSON.parse(JSON.stringify(e.datos)));
+    if (CLAVE) {
+      const sobre = await Cifrado.cifrar(CLAVE, JSON.stringify(datos));
+      download(nombreCopia('_curso_cerrado_cifrado', e.nombre), JSON.stringify(Object.assign({ app: 'agora-notas' }, sobre)), 'application/json');
+    } else {
+      if (!confirm('El archivo NO irá cifrado (no tienes contraseña): cualquiera que lo tenga podrá leer las notas. ¿Continuar?')) return;
+      download(nombreCopia('_curso_cerrado', e.nombre), JSON.stringify(datos, null, 1), 'application/json');
+    }
+    toast('Copia del curso descargada. Se puede abrir con «Cargar copia» en otro dispositivo.');
+  }
+
+  function borrarCurso(id) {
+    const e = entradaArchivo(id);
+    if (!e) return;
+    const nA = e.datos.grupos.reduce((t, g) => t + g.alumnos.length, 0);
+    if (!confirm(`¿Borrar del archivo «${e.nombre}» (${e.datos.grupos.length} grupos, ${nA} alumnos, ${e.datos.pruebas.length} pruebas)? Se borrarán sus notas y observaciones de este dispositivo.`)) return;
+    if (!confirm(`Última confirmación: «${e.nombre}» no se podrá recuperar salvo desde una copia de seguridad que lo incluya. ¿Borrarlo?`)) return;
+    salirArchivo();
+    S.archivo = S.archivo.filter((x) => x.id !== id);
+    save(); reiniciarVista(); render();
+    toast(`«${e.nombre}» borrado del archivo`);
+  }
+
+  // Selector de curso en la cabecera (solo si hay cursos cerrados)
+  function renderCursoPick() {
+    const el = $('#curso-pick');
+    if (!el) return;
+    const R = raiz();
+    const arch = (R && R.archivo) || [];
+    el.hidden = !arch.length;
+    if (!arch.length) { el.innerHTML = ''; return; }
+    el.innerHTML = `<select data-ch="cursoSel" aria-label="Curso que estás viendo" title="Curso que estás viendo">
+      <option value="" ${ARCH ? '' : 'selected'}>${esc(R.curso || 'Curso actual')}</option>
+      <optgroup label="Cursos cerrados">${arch.slice().reverse().map((a) => `<option value="${esc(a.id)}" ${ARCH && ARCH.id === a.id ? 'selected' : ''}>📁 ${esc(a.nombre)}</option>`).join('')}</optgroup></select>`;
+  }
+
+  // Aviso fijo mientras se consulta un curso cerrado
+  function bannerArchivo() {
+    if (!ARCH) return '';
+    const e = entradaArchivo(ARCH.id) || {};
+    return `<div class="archbanner ${ARCH.editable ? 'edit' : ''} noprint" role="status">
+      <span class="archico" aria-hidden="true">${ARCH.editable ? '✎' : '📁'}</span>
+      <div><b>${esc(e.nombre || 'Curso cerrado')}</b>${e.cerrado ? ` · cerrado el ${esc(fechaCierre(e.cerrado))}` : ''}<br>
+        <span class="small">${ARCH.editable ? 'Estás <b>corrigiendo</b> un curso cerrado: los cambios se guardan en él.' : '<b>Solo consulta</b>: puedes ver, imprimir y exportar a Excel, pero no cambiar nada.'}</span></div>
+      <div class="row" style="gap:6px;margin-left:auto">
+        ${ARCH.editable ? '<button class="btn sm primary" data-act="terminarCambios">Terminar de corregir</button>' : '<button class="btn sm" data-act="permitirCambios">Permitir cambios</button>'}
+        <button class="btn sm" data-act="volverActual">Volver al curso actual</button>
+      </div>
+    </div>`;
+  }
+
+  // Ajustes → Datos y copias mientras se consulta un curso cerrado
+  function cfgDatosArchivo() {
+    const e = entradaArchivo(ARCH.id);
+    const nA = e.datos.grupos.reduce((t, g) => t + g.alumnos.length, 0);
+    return `<div class="card narrow stack">
+      <div>
+        <h3>${esc(e.nombre)}</h3>
+        <p class="small">Curso cerrado${e.cerrado ? ` el ${esc(fechaCierre(e.cerrado))}` : ''} · ${e.datos.grupos.length} grupos · ${nA} alumnos · ${e.datos.pruebas.length} pruebas · ocupa ${tamano(e)}.</p>
+        <div class="row" style="margin-top:8px">
+          <button class="btn" data-act="exportXlsx">Exportar a Excel</button>
+          <button class="btn" data-act="exportarCurso" data-id="${esc(e.id)}">Guardar una copia de este curso</button>
+          <button class="btn primary" data-act="volverActual">Volver al curso actual</button>
+        </div>
+      </div>
+      <p class="small muted">Las copias de seguridad, la contraseña y borrar el curso del archivo se gestionan desde el curso actual.</p>
+    </div>`;
+  }
+
+  // Ajustes → Datos y copias (curso actual): cerrar el curso y lista de cursos cerrados
+  function cfgCursosCerrados() {
+    const arch = S.archivo || [];
+    return `<div>
+        <h3>Cerrar el curso</h3>
+        <p class="small">Al terminar el curso, guárdalo en el <b>archivo</b>: quedará para consultarlo, imprimirlo y exportarlo, sin poder modificarlo por error, y empezarás el curso nuevo con la misma configuración o de cero.</p>
+        <button class="btn" data-act="abrirCerrarCurso" ${S.grupos.length || S.pruebas.length ? '' : 'disabled title="No hay nada que cerrar todavía"'}>Cerrar el curso…</button>
+      </div>
+      ${arch.length ? `<div>
+        <h3>Cursos cerrados</h3>
+        <table class="archtable"><tbody>${arch.slice().reverse().map((a) => `<tr>
+          <td><b>${esc(a.nombre)}</b><small>${a.cerrado ? `Cerrado el ${esc(fechaCierre(a.cerrado))} · ` : ''}${a.datos.grupos.length} grupos · ${a.datos.grupos.reduce((t, g) => t + g.alumnos.length, 0)} alumnos · ${tamano(a)}</small></td>
+          <td class="acc"><button class="btn sm primary" data-act="verCurso" data-id="${esc(a.id)}">Consultar</button>
+            <button class="btn sm" data-act="exportarCurso" data-id="${esc(a.id)}">Guardar copia</button>
+            <button class="btn sm danger" data-act="borrarCurso" data-id="${esc(a.id)}">Borrar</button></td></tr>`).join('')}</tbody></table>
+        <p class="small muted" style="margin-top:6px">Los cursos cerrados van incluidos en la copia de seguridad${CLAVE ? ' (cifrados)' : ''}. Son datos personales de alumnos: bórralos cuando ya no necesites conservarlos.</p>
+      </div>` : ''}`;
+  }
+
+  /* =========================================================
    * Exportar a Excel
    * ========================================================= */
   function exportXlsx() {
@@ -2182,7 +2493,7 @@
           [], ['', modo]] });
     });
     const bytes = XLSX.build(sheets);
-    download(`notas_${(S.curso || 'curso').replace(/[^\w\-]+/g, '_')}_${today()}.xlsx`, bytes, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    download(`notas_${(S.curso || 'curso').replace(/[^\w\-áéíóúñÁÉÍÓÚÑ]+/g, '_')}_${today()}.xlsx`, bytes, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   }
 
   /* =========================================================
@@ -2340,6 +2651,7 @@
     closePopover();
     pop.innerHTML = html;
     pop.hidden = false;
+    aplicarSoloLectura(pop);
     popAnchor = anchor;
     anchor.setAttribute('aria-expanded', 'true');
     positionPopover();
@@ -2732,6 +3044,7 @@
     const m = $('#modal');
     m.innerHTML = `<div class="box">${html}</div>`;
     m.hidden = false;
+    aplicarSoloLectura(m);
   }
   function closeModal() {
     const m = $('#modal'); m.hidden = true; m.innerHTML = '';
@@ -2794,11 +3107,16 @@
     const el = e.target.closest('[data-act]');
     // Cerrar el popover al pulsar fuera de él
     if (popAnchor && !e.target.closest('#popover') && e.target.closest('[data-act]') !== popAnchor) closePopover();
-    if (el && actions[el.dataset.act]) { e.preventDefault(); actions[el.dataset.act](el.dataset, el); return; }
+    if (el && actions[el.dataset.act]) {
+      e.preventDefault();
+      if (soloLectura() && !LECTURA_ACT.has(el.dataset.act)) return toast(AVISO_LECTURA);
+      actions[el.dataset.act](el.dataset, el); return;
+    }
     if (e.target.id === 'modal') closeModal();
   });
   document.addEventListener('change', (e) => {
     const el = e.target;
+    if (soloLectura() && (el.matches('#calgrid input') || !(el.dataset && LECTURA_CH.has(el.dataset.ch)))) { toast(AVISO_LECTURA); return render(); }
     if (el.matches('#calgrid input')) return onGradeInput(el);
     const fn = el.dataset && changes[el.dataset.ch];
     if (fn) fn(el);
@@ -2827,6 +3145,7 @@
   // Si otra pestaña cambia los datos, recargarlos
   window.addEventListener('storage', async (e) => {
     if (e.key !== KEY || !e.newValue) return;
+    salirArchivo(); // los datos han cambiado en otra pestaña: se vuelve al curso actual
     let data;
     try { data = JSON.parse(e.newValue); } catch (err) { return; }
     if (Cifrado.esSobre(data)) {
