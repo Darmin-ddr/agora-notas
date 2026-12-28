@@ -5,6 +5,11 @@ Historial de cambios de Ágora · notas. La app muestra este mismo archivo en su
 <!-- Formato: cada versión empieza con «## X.Y.Z — AAAA-MM-DD» y sigue con una lista de «- ».
      Añade las versiones nuevas arriba y sube el mismo número en js/version.js. -->
 
+## 1.8.1 — 2026-12-28
+
+- Los **pesos de criterio** de versiones anteriores (si eran distintos de 1) se respetan en el reparto automático de cada evaluación (aparece «Según los pesos anteriores»), también en las evaluaciones nuevas. Antes solo se convertían en las evaluaciones que ya tenían pruebas, y en datos de antes de la 1.4.0 se perdían.
+- **Evaluación continua**: mientras no escribas porcentajes, la nota final se calcula como antes de la 1.7.0 (todos los criterios del curso por igual).
+
 ## 1.8.0 — 2026-12-28
 
 - **Observaciones de cada alumno**: un campo de texto libre (adaptaciones, seguimiento, acuerdos con la familia…). Se escribe en su ficha, pulsando su nombre en Resultados, o en *Ajustes → Grupos y alumnos*, al lado de su nombre.

@@ -89,25 +89,8 @@
       s.pruebas.forEach((p) => { if (marcoIdDe(p) === m.id && Number(p.pct) > 0) p.peso = Number(p.pct); });
     });
     s.pruebas.forEach((p) => delete p.pct);
-    // 1.7.0: un solo sistema, el porcentaje por evaluación. Quien usaba pesos de criterio distintos
-    // de 1 los conserva como porcentajes en las evaluaciones que ya tienen criterios evaluados.
-    s.marcos.forEach((m) => {
-      if (!m.calc || m.calc.pesoCrit === 'porcentaje') return;
-      const pesos = Object.fromEntries((m.criterios || []).map((c) => [c.code, Number(c.peso)]));
-      if (!Object.values(pesos).some((w) => w >= 0 && w !== 1)) return;
-      m.calc.pctCrit = m.calc.pctCrit || {};
-      EVALS.forEach((e) => {
-        const set = new Set();
-        s.pruebas.filter((p) => Number(p.eval) === e && marcoIdDe(p) === m.id)
-          .forEach((p) => (p.preguntas || []).forEach((q) => (q.criterios || []).forEach((c) => set.add(c))));
-        const codes = [...set];
-        if (!codes.length) return;
-        const w = codes.map((c) => (pesos[c] >= 0 ? pesos[c] : 1));
-        const tot = w.reduce((a, b) => a + b, 0);
-        if (!(tot > 0)) return;
-        m.calc.pctCrit[e] = Object.fromEntries(codes.map((c, i) => [c, Math.round((w[i] * 100 / tot) * 100) / 100]));
-      });
-    });
+    // 1.7.0: el peso de cada criterio ya no se edita; si alguien tenía pesos distintos de 1, el reparto
+    // automático los sigue respetando (pesoAntiguo), así que la actualización no cambia ninguna nota.
     s.marcos.forEach((m) => {
       const t = m.calc && m.calc.terminos;
       m.calc = calcNorm(m.calc);
@@ -525,14 +508,27 @@
     return out;
   }
 
-  // Porcentaje de un criterio en una evaluación (ev 1-3): el escrito o, sin escribir, a partes iguales
-  // entre los criterios que se evalúan en ella. En todo el curso (ev null, evaluación continua):
-  // su porcentaje en cada evaluación por el peso de esa evaluación.
+  // Peso de un criterio guardado por versiones anteriores (antes se editaba; por defecto 1)
+  function pesoAntiguo(marco, code) {
+    const w = Number(critByCode(marco, code)?.peso);
+    return w >= 0 ? w : 1;
+  }
+  const hayPesosAntiguos = (marco, codes) => codes.some((c) => pesoAntiguo(marco, c) !== 1);
+  // Porcentaje de un criterio en una evaluación (ev 1-3): el escrito o, sin escribir, el reparto
+  // automático entre los criterios que se evalúan en ella (a partes iguales, o según los pesos
+  // antiguos si los había). En todo el curso (ev null, evaluación continua): si no se ha escrito
+  // ningún porcentaje, como siempre (todos los criterios del curso por igual, o por su peso antiguo);
+  // si se ha escrito alguno, su porcentaje en cada evaluación por el peso de esa evaluación.
   function pesoCritEn(marco, code, ev) {
-    if (ev == null) return EVALS.reduce((t, e) => t + pesoCritEn(marco, code, e) * (Number(S.settings.evalWeights[e]) || 0), 0);
+    if (ev == null) {
+      if (!EVALS.some((e) => pctManual(marco, e))) return pesoAntiguo(marco, code);
+      return EVALS.reduce((t, e) => t + pesoCritEn(marco, code, e) * (Number(S.settings.evalWeights[e]) || 0), 0);
+    }
     if (pctManual(marco, ev)) return Number(calcDe(marco).pctCrit[ev][code]) || 0;
     const codes = critsMarcoEval(marco, ev);
-    return codes.includes(code) ? 100 / codes.length : 0;
+    if (!codes.includes(code)) return 0;
+    const tot = codes.reduce((t, c) => t + pesoAntiguo(marco, c), 0);
+    return tot > 0 ? (pesoAntiguo(marco, code) * 100) / tot : 100 / codes.length;
   }
 
   function notaFromCrits(crits, marco, ev = null) {
@@ -1277,7 +1273,7 @@
       if (!codes.length) return '';
       const manual = pctManual(cm, e);
       return tablaPct({
-        titulo: EVAL_NAME[e], manual,
+        titulo: EVAL_NAME[e], manual, antiguos: !manual && hayPesosAntiguos(cm, codes),
         filas: codes.map((code) => ({
           label: `<b>${esc(code)}</b> <span class="muted small">${esc(critByCode(cm, code)?.desc || '')}</span>`,
           v: manual ? c.pctCrit[e][code] : null, auto: pesoCritEn(cm, code, e),
@@ -1297,19 +1293,19 @@
 
   // Porcentajes de los criterios de una evaluación. Sin escribir (manual false): reparto igual,
   // que se ve como texto de ayuda en cada casilla. filas [{ label, v, auto, attrs }]
-  function tablaPct({ titulo, filas, attrs, manual }) {
+  function tablaPct({ titulo, filas, attrs, manual, antiguos }) {
     const s = filas.reduce((t, f) => t + (tienePct(f.v) ? Number(f.v) : 0), 0);
     const sin = filas.filter((f) => !tienePct(f.v)).length;
     const ok = !manual || (!sin && sumaOk(s));
-    const estado = !manual ? '<span class="muted">Todos por igual</span>'
+    const estado = !manual ? `<span class="muted" ${antiguos ? 'title="Reparto según los pesos que tenían los criterios en versiones anteriores"' : ''}>${antiguos ? 'Según los pesos anteriores' : 'Todos por igual'}</span>`
       : ok ? `<span class="okmark">✓ 100 %</span>`
       : `<span class="g-fail">${sin ? `${sin} sin porcentaje · ` : ''}suma ${fmtPct(s)}</span>`;
     return `<div class="pcttable ${ok ? '' : 'bad'}">
       <div class="row between"><h4>${titulo}</h4>${estado}</div>
       <table><tbody>${filas.map((f) => `<tr><td>${f.label}</td><td class="pct"><input class="num" type="text" inputmode="decimal" value="${tienePct(f.v) ? fmtIn(f.v) : ''}" placeholder="${manual ? '%' : fmtIn(round2(f.auto))}" aria-label="Porcentaje" ${f.attrs}> %</td></tr>`).join('')}</tbody></table>
-      ${manual ? `<div class="row" style="gap:6px;margin-top:6px">
+      ${manual || antiguos ? `<div class="row" style="gap:6px;margin-top:6px">
         <button class="btn sm" data-act="pctAuto" ${attrs} title="Borra los porcentajes escritos: todos los criterios cuentan igual">Todos por igual</button>
-        ${!ok && !sin && s > 0 ? `<button class="btn sm" data-act="pctPropC" ${attrs} title="Mantiene las proporciones y ajusta para que sumen 100 %">Ajustar a 100 %</button>` : ''}
+        ${manual && !ok && !sin && s > 0 ? `<button class="btn sm" data-act="pctPropC" ${attrs} title="Mantiene las proporciones y ajusta para que sumen 100 %">Ajustar a 100 %</button>` : ''}
       </div>` : ''}
     </div>`;
   }
@@ -1694,7 +1690,13 @@
     },
     cfgMarco: (d) => { ui.cfgMarcoId = d.id; render(); },
     goPct: (d) => { ui.cfgMarcoId = d.m; actions.goCfg({ t: 'criterios' }); },
-    pctAuto: (d) => { calcDe(marcoById(d.m)).pctCrit[Number(d.ev)] = {}; save(); render(); toast('Todos los criterios cuentan igual'); },
+    pctAuto: (d) => {
+      const m = marcoById(d.m), ev = Number(d.ev), codes = critsMarcoEval(m, ev);
+      // Con pesos de versiones anteriores, el automático no es «igual»: se escribe el reparto igual
+      if (hayPesosAntiguos(m, codes)) { const igual = repartoIgual(codes.length); calcDe(m).pctCrit[ev] = Object.fromEntries(codes.map((x, i) => [x, igual[i]])); }
+      else calcDe(m).pctCrit[ev] = {};
+      save(); render(); toast('Todos los criterios cuentan igual');
+    },
     pctPropC: (d) => reparteCrits(d, (codes, pc) => repartoProporcional(codes.map((c) => pc[c]))),
     cfgTab: (d) => { ui.cfgTab = d.t; localStorage.setItem(KEY + ':cfgTab', d.t); render(); window.scrollTo(0, 0); },
     cfgGrupo: (d) => {
@@ -1789,10 +1791,10 @@
       const v = leePct(el, c.pctCrit[ev][code]); if (v === undefined) return;
       if (!pctManual(m, ev)) {
         if (v == null) return;
-        // Primer porcentaje escrito en esta evaluación: los demás empiezan con el reparto igual
+        // Primer porcentaje escrito en esta evaluación: los demás empiezan con el reparto automático
         const codes = critsMarcoEval(m, ev);
-        const igual = repartoIgual(codes.length);
-        c.pctCrit[ev] = Object.fromEntries(codes.map((x, i) => [x, igual[i]]));
+        const auto = repartoProporcional(codes.map((x) => pesoCritEn(m, x, ev)));
+        c.pctCrit[ev] = Object.fromEntries(codes.map((x, i) => [x, auto[i]]));
       }
       if (v == null) delete c.pctCrit[ev][code]; else c.pctCrit[ev][code] = v;
       save(); render();
@@ -2473,9 +2475,9 @@
     const f = filasCriterios(r, marco, ev);
     const manual = pctManual(marco, ev);
     return titulo + `<div class="pop-body expl">
-      <p class="expl-note">Cada criterio es la media de sus notas en las pruebas de la evaluación${manual ? ', y cuenta el porcentaje que se le ha dado' : '; todos cuentan igual'}. Pulsa una nota de criterio en la tabla para ver sus pruebas.</p>
+      <p class="expl-note">Cada criterio es la media de sus notas en las pruebas de la evaluación${manual ? ', y cuenta el porcentaje que se le ha dado' : hayPesosAntiguos(marco, critsMarcoEval(marco, ev)) ? ', y cuenta según su peso anterior' : '; todos cuentan igual'}. Pulsa una nota de criterio en la tabla para ver sus pruebas.</p>
       ${tablaExpl('Criterio', f.filas, '%')}
-      <p class="expl-calc">${manual ? 'Media ponderada por el porcentaje de cada criterio' : 'Media de los criterios'}: ${cuenta(f.items)} = <b>${fmt(r.nota)}</b></p>
+      <p class="expl-calc">${manual || hayPesosAntiguos(marco, critsMarcoEval(marco, ev)) ? 'Media ponderada por el porcentaje de cada criterio' : 'Media de los criterios'}: ${cuenta(f.items)} = <b>${fmt(r.nota)}</b></p>
       ${f.sinNota ? `<p class="expl-note">${f.sinNota === 1 ? 'El criterio sin nota no cuenta' : `Los ${f.sinNota} criterios sin nota no cuentan`} (no son un 0): su porcentaje se reparte entre los demás.</p>` : ''}
       ${lineaBoletin(r.nota, ev, a, marco, conBoletin)}
     </div>`;
