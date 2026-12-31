@@ -139,8 +139,8 @@ table.grid thead th .crits { display: block; font-weight: 500; font-size: .7rem;
 table.grid th.name, table.grid td.name { position: sticky; left: 0; z-index: 1; text-align: left; min-width: 150px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
 table.grid thead th.name { z-index: 3; }
 table.grid td.name { font-weight: 600; }
-table.grid td.name button { border: 0; background: none; padding: 0; font: inherit; color: var(--bleu); cursor: pointer; text-align: left; }
-table.grid td.name button:hover { text-decoration: underline; }
+table.grid td.name button.nm { border: 0; background: none; padding: 0; font: inherit; color: var(--bleu); cursor: pointer; text-align: left; }
+table.grid td.name button.nm:hover { text-decoration: underline; }
 table.grid tfoot td { background: var(--foot); font-size: .82rem; color: var(--ink-2); font-weight: 600; position: sticky; bottom: 0; }
 table.grid td.in { padding: 2px; }
 table.grid td.in input { width: 64px; text-align: center; border: 1px solid transparent; border-radius: 6px; padding: 0 4px; background: transparent; }
@@ -204,6 +204,7 @@ td.dim { color: var(--ink-3); }
   .tabs { width: 100%; }
   .tabs button { flex: 1; padding: 10px 6px 12px; }
   table.grid th.name, table.grid td.name { min-width: 110px; max-width: 130px; }
+  table.grid td.name .nom { max-width: 130px; }
   .qtable td.qn { display: none; }
   .gridwrap { max-height: calc(100vh - 260px); }
 }
@@ -531,7 +532,7 @@ table.ptabla td.c-acc { text-align: right; width: 1%; }
   .top-inner, main { padding-left: clamp(28px, 2.5vw, 56px); padding-right: clamp(28px, 2.5vw, 56px); }
 }
 .alist { max-height: calc(100vh - 330px); min-height: 200px; }
-.alist li, .alist-h { display: grid; grid-template-columns: minmax(180px, 320px) minmax(0, 1fr) auto; gap: 8px; align-items: start; }
+.alist li, .alist-h { display: grid; grid-template-columns: minmax(180px, 320px) minmax(0, 1fr) auto; gap: 8px; align-items: center; }
 .alist-h { padding: 0 6px 4px 10px; font-size: .75rem; text-transform: uppercase; letter-spacing: .5px; color: var(--ink-3); }
 .alist-h .muted { text-transform: none; letter-spacing: 0; }
 .alist li input { width: 100%; }
@@ -541,10 +542,9 @@ table.ptabla td.c-acc { text-align: right; width: 1%; }
 .alist li textarea:placeholder-shown { color: var(--ink-3); }
 @media (max-width: 700px) {
   .alist li, .alist-h { grid-template-columns: minmax(0, 1fr) auto; }
-  .alist li textarea { grid-column: 1; }
+  .alist li .alist-etq { grid-column: 1; }
   .alist-h span:last-child { display: none; }
 }
-.obsmark { font-size: .8em; cursor: help; margin-left: 4px; }
 .ficha-obs { margin: 10px 0 4px; }
 .ficha-obs textarea { width: 100%; font-size: .9rem; line-height: 1.4; }
 
@@ -563,3 +563,59 @@ table.archtable td small { display: block; color: var(--ink-3); }
 table.archtable td.acc { text-align: right; white-space: nowrap; }
 @media (max-width: 560px) { table.archtable td.acc { white-space: normal; } .cursopick { order: 2; } }
 @media print { .cursopick { display: none; } }
+
+/* ---------- Etiquetas de alumnos (galletas de color) ---------- */
+.etq.c0, .etq-color.c0 { --c: #1d7a83; }
+.etq.c1, .etq-color.c1 { --c: #2f5fc4; }
+.etq.c2, .etq-color.c2 { --c: #7a4cc2; }
+.etq.c3, .etq-color.c3 { --c: #b8327a; }
+.etq.c4, .etq-color.c4 { --c: #c8323c; }
+.etq.c5, .etq-color.c5 { --c: #b85c00; }
+.etq.c6, .etq-color.c6 { --c: #6b7d12; }
+.etq.c7, .etq-color.c7 { --c: #5a6275; }
+:root[data-theme="dark"] .etq.c0, :root[data-theme="dark"] .etq-color.c0 { --c: #5fc4cc; }
+:root[data-theme="dark"] .etq.c1, :root[data-theme="dark"] .etq-color.c1 { --c: #8aa8f0; }
+:root[data-theme="dark"] .etq.c2, :root[data-theme="dark"] .etq-color.c2 { --c: #b99af0; }
+:root[data-theme="dark"] .etq.c3, :root[data-theme="dark"] .etq-color.c3 { --c: #f08ac0; }
+:root[data-theme="dark"] .etq.c4, :root[data-theme="dark"] .etq-color.c4 { --c: #ff8a92; }
+:root[data-theme="dark"] .etq.c5, :root[data-theme="dark"] .etq-color.c5 { --c: #f2a65a; }
+:root[data-theme="dark"] .etq.c6, :root[data-theme="dark"] .etq-color.c6 { --c: #b8cc5a; }
+:root[data-theme="dark"] .etq.c7, :root[data-theme="dark"] .etq-color.c7 { --c: #a8b0c4; }
+.etqs { display: inline-flex; flex-wrap: wrap; gap: 4px; min-width: 0; max-width: 100%; vertical-align: middle; }
+.etq { --c: #5a6275; position: relative; display: inline-flex; align-items: center; max-width: 100%; padding: 1px 8px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); background: color-mix(in srgb, var(--c) 14%, var(--card));
+  color: color-mix(in srgb, var(--c) 82%, var(--ink)); font-family: inherit; font-size: .72rem; font-weight: 700; line-height: 1.5;
+  white-space: nowrap; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.etq > span { overflow: hidden; text-overflow: ellipsis; }
+button.etq { cursor: pointer; }
+button.etq:hover, button.etq:focus-visible { border-color: var(--c); background: color-mix(in srgb, var(--c) 22%, var(--card)); }
+/* Lapicero al pasar el ratón: se puede editar (sin mover nada de sitio) */
+.etqs button.etq::after { content: '✎'; position: absolute; top: -6px; right: -6px; width: 15px; height: 15px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 9px; line-height: 1; background: var(--card); color: var(--ink); border: 1px solid var(--c); opacity: 0; transform: scale(.6); transition: opacity .12s, transform .12s; pointer-events: none; }
+.etqs button.etq:hover::after, .etqs button.etq:focus-visible::after { opacity: 1; transform: none; }
+.etq-add { border: 1px dashed var(--line); background: none; border-radius: 999px; padding: 0 7px; font-family: inherit; font-size: .7rem; font-weight: 600; line-height: 1.6;
+  color: var(--ink-3); cursor: pointer; opacity: 0; transition: opacity .12s; }
+.etq-add:hover { border-color: var(--bleu-2); color: var(--bleu); }
+tr:hover .etq-add, li:hover .etq-add, .etq-add:focus-visible, .alist .etq-add { opacity: 1; }
+@media (hover: none) { .etq-add { opacity: .7; } }
+table.grid td.name { overflow: visible; }
+table.grid td.name .nom { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; max-width: 340px; }
+table.grid td.name .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.alist-etq { min-width: 0; }
+.alist-acc { display: inline-flex; gap: 2px; align-items: center; }
+/* Editor (popover y ficha) */
+.etq-ed { display: flex; flex-direction: column; gap: 10px; }
+.etq-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.etq-lista li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.etq-lista li > .etq { font-size: .8rem; min-width: 0; max-width: 200px; }
+.etq-colores { display: inline-flex; gap: 4px; margin-left: auto; }
+.etq-color { width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 2px solid var(--card); background: var(--c); cursor: pointer; box-shadow: 0 0 0 1px var(--line); }
+.etq-color:hover { box-shadow: 0 0 0 1px var(--c); }
+.etq-color.on { box-shadow: 0 0 0 2px var(--ink); }
+.etq-nueva { display: flex; gap: 6px; }
+.etq-nueva input { flex: 1; min-width: 0; }
+.etq-sug { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.etq-nota { margin: 0; }
+.ficha-etq { margin: 12px 0 4px; display: flex; flex-direction: column; gap: 6px; }
+.field-l { font-size: .82rem; color: var(--ink-2); font-weight: 600; }
+@media print { .etqs button.etq::after { display: none; } }

@@ -5,6 +5,12 @@ Historial de cambios de Ágora · notas. La app muestra este mismo archivo en su
 <!-- Formato: cada versión empieza con «## X.Y.Z — AAAA-MM-DD» y sigue con una lista de «- ».
      Añade las versiones nuevas arriba y sube el mismo número en js/version.js. -->
 
+## 1.11.0 — 2026-12-31
+
+- **Etiquetas de alumnos**: marcas cortas (NEAE, Refuerzo, Repetidor…) que se ven como **galletas de color** junto al nombre al calificar, en Resultados y en *Ajustes → Grupos y alumnos*. Al pasar el ratón aparece un lápiz: pulsa una etiqueta (o **+ etiqueta**) para añadir, quitar o cambiar el color. Cada etiqueta tiene su color, el mismo en todos los alumnos, y las que ya usas en el curso se ofrecen con un clic.
+- Las **observaciones** pasan a llamarse **anotaciones** y viven solo en la **ficha** del alumno: ya no aparecen como 📝 en las tablas.
+- Al actualizar, las observaciones **cortas** se convierten solas en etiquetas («NEAE, refuerzo» → dos etiquetas). Las largas se quedan enteras como anotaciones: no se pierde nada.
+
 ## 1.10.0 — 2026-12-29
 
 - **Manual de uso** dentro de la app: pulsa **?** arriba y se abre en la parte que explica la pantalla en la que estás. Incluye *Empezar en 10 minutos* (con capturas), *Cómo hago para…* (las tareas de cada día), cómo se calculan las notas con un ejemplo hecho a mano, cerrar el curso, privacidad y copias, preguntas frecuentes y una **chuleta de una página** para imprimir y repartir.

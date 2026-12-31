@@ -20,6 +20,51 @@
   }
 
   /* =========================================================
+   * Etiquetas de alumnos (1.11.0): marcas cortas (NEAE, Refuerzo…) que se ven como galletas de
+   * color junto al nombre. Cada alumno guarda las suyas en a.etq: [texto]; el color de cada
+   * etiqueta es del curso (s.etiquetas: { texto: índice de color }), igual en todos los alumnos.
+   * ========================================================= */
+  const ETQ_MAX = 25;
+  const ETQ_COLORES = ['Turquesa', 'Azul', 'Violeta', 'Rosa', 'Rojo', 'Naranja', 'Oliva', 'Gris'];
+  const normEtq = (t) => String(t == null ? '' : t).replace(/\s+/g, ' ').trim().slice(0, ETQ_MAX);
+  const mismaEtq = (x, y) => x.toLocaleLowerCase('es') === y.toLocaleLowerCase('es');
+  // Color para una etiqueta nueva: el menos usado de la paleta (a igualdad, el primero)
+  function colorNuevo(s) {
+    const usos = ETQ_COLORES.map(() => 0);
+    Object.values(s.etiquetas).forEach((c) => usos[c]++);
+    return usos.indexOf(Math.min(...usos));
+  }
+  // Añade una etiqueta a un alumno. Si ya existe en el curso (sin mirar mayúsculas), se usa esa.
+  function ponerEtq(s, a, texto) {
+    const t = normEtq(texto);
+    if (!t) return false;
+    const k = Object.keys(s.etiquetas).find((x) => mismaEtq(x, t)) || t;
+    a.etq = a.etq || [];
+    if (a.etq.some((x) => mismaEtq(x, k))) return false;
+    if (s.etiquetas[k] == null) s.etiquetas[k] = colorNuevo(s);
+    a.etq.push(k);
+    return true;
+  }
+  // Las etiquetas que ya no lleva ningún alumno dejan de sugerirse
+  function limpiarEtiquetas(s) {
+    const usadas = new Set();
+    s.grupos.forEach((g) => g.alumnos.forEach((a) => (a.etq || []).forEach((t) => usadas.add(t))));
+    Object.keys(s.etiquetas).forEach((k) => { if (!usadas.has(k)) delete s.etiquetas[k]; });
+  }
+  // Observación de las versiones 1.8-1.10 -> etiquetas, si es corta («NEAE», «NEAE, refuerzo»).
+  // Si es más larga, se queda entera como anotación de la ficha, para no perder nada.
+  function obsAEtiquetas(s, a) {
+    const t = String(a.obs || '').trim();
+    if (!t) return;
+    const partes = t.split(/\s*[,;]\s*/).filter(Boolean);
+    const corta = t.length <= ETQ_MAX && !/\n/.test(t);
+    const lista = partes.length <= 4 && partes.every((x) => x.length <= ETQ_MAX) && !/[.:\n]/.test(t);
+    if (!corta && !lista) return;
+    partes.forEach((x) => ponerEtq(s, a, x));
+    delete a.obs;
+  }
+
+  /* =========================================================
    * Estado
    * ========================================================= */
   function defaultState() {
@@ -30,6 +75,7 @@
       marcos: marcosOficiales(),
       grupos: [],
       pruebas: [],
+      etiquetas: {},
       archivo: [],
       updated: null,
       lastBackup: null
@@ -109,6 +155,19 @@
       });
     });
     s.grupos.forEach((g) => { g.alumnos = g.alumnos || []; if (!s.marcos.some((m) => m.id === g.marcoId)) g.marcoId = guessMarco(g.nombre, s.marcos); });
+    // Etiquetas: la primera vez (1.11.0), las observaciones cortas pasan a ser etiquetas
+    const nuevas = !s.etiquetas || typeof s.etiquetas !== 'object' || Array.isArray(s.etiquetas);
+    const colores = nuevas ? {} : s.etiquetas;
+    s.etiquetas = {};
+    Object.keys(colores).forEach((k) => { const c = colores[k]; if (Number.isInteger(c) && c >= 0 && c < ETQ_COLORES.length && normEtq(k) === k) s.etiquetas[k] = c; });
+    s.grupos.forEach((g) => g.alumnos.forEach((a) => {
+      const l = Array.isArray(a.etq) ? a.etq : [];
+      delete a.etq;
+      l.forEach((t) => ponerEtq(s, a, t));
+      if (nuevas) obsAEtiquetas(s, a);
+      if (a.etq && !a.etq.length) delete a.etq;
+    }));
+    limpiarEtiquetas(s);
     s.pruebas.forEach((p) => { p.notas = p.notas || {}; p.preguntas = p.preguntas || []; p.grupos = p.grupos || []; if (p.peso == null) p.peso = 1; if (!(p.sobre > 0)) p.sobre = 10; });
     // Cursos cerrados: cada uno se migra como un curso más (sin su propio archivo)
     s.archivo = (Array.isArray(s.archivo) ? s.archivo : []).filter((a) => a && a.datos).map((a) => {
@@ -157,7 +216,7 @@
   let ARCH = null;             // { id, editable } mientras se consulta un curso cerrado
   const raiz = () => (ARCH ? RAIZ : S);
   const soloLectura = () => !!(ARCH && !ARCH.editable);
-  const CAMPOS_CURSO = ['curso', 'settings', 'marcos', 'grupos', 'pruebas'];
+  const CAMPOS_CURSO = ['curso', 'settings', 'marcos', 'grupos', 'pruebas', 'etiquetas'];
   const soloCurso = (x) => Object.fromEntries(CAMPOS_CURSO.map((k) => [k, x[k]]));
   const LIMITE_AVISO = 3.5e6;  // caracteres: el navegador suele permitir unos 5 millones por web
   let avisoEspacio = false;
@@ -261,8 +320,18 @@
   const critByCode = (m, code) => (m ? m.criterios.find((c) => c.code === code) : null);
   const compName = (m, n) => (m && m.comps && m.comps[n] ? m.comps[n].nombre : '');
   const marcoCorto = (m) => (m ? m.nombre.replace(/^.*·\s*/, '') : '');
-  // Marca de observaciones junto al nombre del alumno (el texto, al pasar el ratón o al pulsar en la ficha)
-  const marcaObs = (a) => (a && a.obs ? ` <span class="obsmark" title="${esc(a.obs)}" aria-label="Tiene observaciones">📝</span>` : '');
+  // Etiquetas de un alumno como galletas de color. Al pulsar una (o «+», si no tiene) se editan.
+  const colorEtq = (t) => (S.etiquetas[t] == null ? ETQ_COLORES.length - 1 : S.etiquetas[t]);
+  const galleta = (t) => `<span class="etq c${colorEtq(t)}"><span>${esc(t)}</span></span>`;
+  function etqsHtml(g, a) {
+    const ts = a.etq || [];
+    if (soloLectura()) return ts.length ? `<span class="etqs">${ts.map(galleta).join('')}</span>` : '';
+    const d = `data-act="etqEdit" data-g="${g.id}" data-id="${a.id}" aria-haspopup="dialog"`;
+    return `<span class="etqs">${ts.map((t) => `<button type="button" class="etq c${colorEtq(t)}" ${d} title="Editar las etiquetas de ${esc(a.nombre)}"><span>${esc(t)}</span></button>`).join('')}${ts.length ? ''
+      : `<button type="button" class="etq-add noprint" ${d} title="Añadir una etiqueta a ${esc(a.nombre)}" aria-label="Añadir una etiqueta a ${esc(a.nombre)}">+ etiqueta</button>`}</span>`;
+  }
+  // Nombre del alumno con sus etiquetas (en Calificar, Resultados)
+  const nombreConEtq = (g, a, nombreHtml) => `<div class="nom">${nombreHtml}${etqsHtml(g, a)}</div>`;
 
   /* Cómo se calcula la nota de la evaluación en cada materia (m.calc): siempre a partir de
    * los criterios (LOMLOE). Cada criterio cuenta su porcentaje en cada evaluación:
@@ -995,7 +1064,7 @@
         return `<td class="in"><input type="text" inputmode="decimal" autocomplete="off" value="${fmtIn(v)}" data-a="${a.id}" data-q="${c.id}" data-max="${c.max}" data-r="${r}" data-c="${ci}" aria-label="${esc(a.nombre)} · ${esc(c.label)}"></td>`;
       }).join('');
       const tot = notaPrueba(p, a.id);
-      return `<tr><td class="name" title="${esc(a.nombre + (a.obs ? '\n' + a.obs : ''))}">${esc(a.nombre)}${marcaObs(a)}</td>${cells}${global ? '' : `<td class="tot ${gradeClass(tot?.total)}" data-tot="${a.id}">${fmt(enEscala(p, tot?.total))}</td>`}</tr>`;
+      return `<tr><td class="name">${nombreConEtq(g, a, `<span class="nm" title="${esc(a.nombre)}">${esc(a.nombre)}</span>`)}</td>${cells}${global ? '' : `<td class="tot ${gradeClass(tot?.total)}" data-tot="${a.id}">${fmt(enEscala(p, tot?.total))}</td>`}</tr>`;
     }).join('');
 
     const foot = `<tr><td class="name">Media</td>${cols.map((c) => `<td data-avg="${c.id}">${colAvg(p, g, c.id)}</td>`).join('')}${global ? '' : `<td data-avg="tot">${totAvg(p, g)}</td>`}</tr>`;
@@ -1104,7 +1173,7 @@
     }
     const head = `<tr><th class="name">Alumno/a</th>${all.map((c) => thCrit(marco, c, evaluado.has(c), `Sin evaluar en ninguna prueba de la ${EVAL_NAME[ev]}`)).join('')}<th class="tot">Nota</th><th class="tot">Boletín</th></tr>`;
     const rows = res.map(({ a, r }) => `<tr>
-      <td class="name"><button data-act="ficha" data-id="${a.id}">${esc(a.nombre)}</button>${marcaObs(a)}</td>
+      <td class="name">${nombreConEtq(g, a, `<button class="nm" data-act="ficha" data-id="${a.id}" title="Ficha de ${esc(a.nombre)}">${esc(a.nombre)}</button>`)}</td>
       ${all.map((c) => { const v = r.crits[c]?.nota; return v == null ? tdVacio(evaluado.has(c)) : `<td class="${gradeClass(v)}">${nbtn(fmt(v), { k: 'crit', a: a.id, ev, c })}</td>`; }).join('')}
       <td class="tot ${gradeClass(r.nota)}">${bloqueo ? '<span class="g-fail" title="Revisa los porcentajes">!</span>' : nbtn(fmt(r.nota), { k: 'ev', a: a.id, ev })}</td>
       ${bloqueo ? '<td class="tot"></td>' : tdBoletin(a, r.nota, ev, marco, { k: 'bol', a: a.id, ev })}</tr>`).join('');
@@ -1149,7 +1218,7 @@
     const evaluado = new Set(all.filter((c) => res.some((x) => x.r.crits[c])));
     const head = `<tr><th class="name">Alumno/a</th>${EVALS.map((e) => `<th>${EVAL_SHORT[e]}</th>`).join('')}${all.map((c) => evaluado.has(c) ? `<th class="dim" title="Nota del criterio en todo el curso">${esc(c)}</th>` : thCrit(marco, c, false, 'Sin evaluar en ninguna prueba del curso', 'dim')).join('')}<th class="tot">Final</th><th class="tot">Boletín</th></tr>`;
     const rows = res.map(({ a, r }) => `<tr>
-      <td class="name"><button data-act="ficha" data-id="${a.id}">${esc(a.nombre)}</button>${marcaObs(a)}</td>
+      <td class="name">${nombreConEtq(g, a, `<button class="nm" data-act="ficha" data-id="${a.id}" title="Ficha de ${esc(a.nombre)}">${esc(a.nombre)}</button>`)}</td>
       ${EVALS.map((e) => `<td class="${gradeClass(r.evs[e].nota)}">${nbtn(fmt(r.evs[e].nota), { k: 'ev', a: a.id, ev: e })}</td>`).join('')}
       ${all.map((c) => { const v = r.crits[c]?.nota; return v == null ? tdVacio(evaluado.has(c)) : `<td class="dim">${nbtn(fmt(v), { k: 'crit', a: a.id, ev: 'C', c })}</td>`; }).join('')}
       <td class="tot ${gradeClass(r.nota)}">${bloq ? '<span class="g-fail" title="Revisa los porcentajes">!</span>' : nbtn(fmt(r.nota), { k: 'fin', a: a.id })}</td>${bloq ? '<td class="tot"></td>' : tdBoletin(a, r.nota, 'F', marco, { k: 'bolF', a: a.id })}</tr>`).join('');
@@ -1161,6 +1230,51 @@
       <p class="small muted" style="margin-top:8px">${continua
         ? 'Cálculo de la nota final: evaluación continua, con todos los criterios y pruebas del curso.'
         : `Cálculo de la nota final: media de las evaluaciones con su nota ${S.settings.arrastre === 'boletin' ? 'del boletín' : 'exacta'} (pesos ${w[1]} · ${w[2]} · ${w[3]}).`} Boletín final: ${esc(nombreRegla(reglaDe('F')).toLowerCase())}. Pulsa una nota para ver de dónde sale (y el boletín, para ajustarlo a mano ✎). Se cambia en Ajustes.</p>`;
+  }
+
+  /* Editor de las etiquetas de un alumno: en un popover (desde las tablas) o dentro de su ficha */
+  function etqEditorHtml(g, a) {
+    const mias = a.etq || [];
+    if (soloLectura()) return mias.length ? `<div class="etqs">${mias.map(galleta).join('')}</div>` : '<p class="small muted">Sin etiquetas.</p>';
+    const d = `data-g="${g.id}" data-id="${a.id}"`;
+    const otras = Object.keys(S.etiquetas).filter((t) => !mias.includes(t)).sort((x, y) => x.localeCompare(y, 'es'));
+    return `<div class="etq-ed">
+      ${mias.length ? `<ul class="etq-lista">${mias.map((t) => `<li>${galleta(t)}
+          <span class="etq-colores" role="group" aria-label="Color de «${esc(t)}»">${ETQ_COLORES.map((nom, i) => `<button type="button" class="etq-color c${i}${i === colorEtq(t) ? ' on' : ''}" data-act="etqColor" ${d} data-n="${esc(t)}" data-c="${i}" title="${nom}" aria-label="${nom}" aria-pressed="${i === colorEtq(t)}"></button>`).join('')}</span>
+          <button type="button" class="btn icon ghost danger" data-act="etqQuitar" ${d} data-n="${esc(t)}" title="Quitar «${esc(t)}» a ${esc(a.nombre)}" aria-label="Quitar «${esc(t)}»">✕</button></li>`).join('')}</ul>` : ''}
+      <div class="etq-nueva"><input type="text" class="etq-in" ${d} maxlength="${ETQ_MAX}" placeholder="Nueva etiqueta (p. ej. NEAE)" aria-label="Nueva etiqueta para ${esc(a.nombre)}" autocomplete="off">
+        <button type="button" class="btn sm primary" data-act="etqAdd" ${d}>Añadir</button></div>
+      ${otras.length ? `<div class="etq-sug"><span class="small muted">Ya usadas en el curso:</span> ${otras.map((t) => `<button type="button" class="etq c${colorEtq(t)}" data-act="etqAdd" ${d} data-n="${esc(t)}" title="Añadir «${esc(t)}» a ${esc(a.nombre)}"><span>+ ${esc(t)}</span></button>`).join('')}</div>` : ''}
+      ${mias.length ? '<p class="small muted etq-nota">El color de una etiqueta es el mismo en todos los alumnos.</p>' : ''}
+    </div>`;
+  }
+  const alumnoDe = (d) => { const g = grupoById(d.g); return g && g.alumnos.find((x) => x.id === d.id); };
+  function abrirEtq(d, anchor) {
+    const g = grupoById(d.g), a = alumnoDe(d);
+    if (!a) return;
+    openPopover(anchor, `<div class="pop-head">
+        <div><b>Etiquetas</b><span class="muted small">${esc(a.nombre)} · ${esc(g.nombre)}</span></div>
+        <button type="button" class="btn icon ghost pop-close" data-act="closePopover" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="pop-body">${etqEditorHtml(g, a)}</div>`);
+    $('#popover').setAttribute('aria-label', `Etiquetas de ${a.nombre}`);
+  }
+  // Tras cambiar una etiqueta: guardar y volver a pintar sin perder el sitio (ficha o popover)
+  function trasEtq(d, el) {
+    save();
+    if (el.closest('#modal')) {
+      const m = $('#modal'), y = m.scrollTop;
+      ui.obsCambiada = true; // las tablas se repintan al cerrar la ficha
+      showFicha(d.id);
+      m.scrollTop = y;
+      m.querySelector('.etq-in')?.focus({ preventScroll: true });
+      return;
+    }
+    const scrolls = [...document.querySelectorAll('#app .gridwrap, #app .alist')].map((x) => [x.scrollTop, x.scrollLeft]);
+    render();
+    document.querySelectorAll('#app .gridwrap, #app .alist').forEach((x, i) => { if (scrolls[i]) [x.scrollTop, x.scrollLeft] = scrolls[i]; });
+    const anc = document.querySelector(`#app [data-act="etqEdit"][data-id="${d.id}"]`);
+    if (anc) { abrirEtq(d, anc); $('#popover .etq-in')?.focus({ preventScroll: true }); }
   }
 
   function showFicha(alumnoId) {
@@ -1188,8 +1302,9 @@
         ${EVALS.map((e) => `<div><small>${EVAL_SHORT[e]}</small><b class="${fin.evs[e].nota < 5 ? 'g-fail' : ''}">${fmt(fin.evs[e].nota) || '—'}</b></div>`).join('')}
         <div><small>Final</small><b class="${fin.nota < 5 ? 'g-fail' : ''}">${fmt(fin.nota) || '—'}</b></div>
       </div>
-      <label class="field ficha-obs">Observaciones
-        <textarea rows="3" data-ch="aObs" data-g="${g.id}" data-id="${a.id}" placeholder="Adaptaciones, seguimiento, acuerdos con la familia…">${esc(a.obs || '')}</textarea></label>
+      <div class="ficha-etq"><span class="field-l">Etiquetas</span>${etqEditorHtml(g, a)}</div>
+      <label class="field ficha-obs">Anotaciones
+        <textarea rows="3" data-ch="aObs" data-g="${g.id}" data-id="${a.id}" placeholder="Adaptaciones, seguimiento, acuerdos con la familia… Solo se ven aquí, en la ficha.">${esc(a.obs || '')}</textarea></label>
       ${evRows ? `<table class="ficha-crit">${evRows}</table>` : '<p class="muted">Sin notas todavía.</p>'}`);
   }
 
@@ -1252,8 +1367,8 @@
           <h3>Alumnos <span class="pill grey">${g.alumnos.length}</span></h3>
           ${g.alumnos.length > 1 ? `<button class="btn sm" data-act="sortAl" data-id="${g.id}">Ordenar A-Z</button>` : ''}
         </div>
-        ${g.alumnos.length ? `<div class="alist-h"><span>Nombre</span><span>Observaciones <span class="muted">(adaptaciones, seguimiento…; solo en este dispositivo)</span></span></div>
-          <ul class="alist">${g.alumnos.map((a) => `<li><input type="text" value="${esc(a.nombre)}" data-ch="aNombre" data-g="${g.id}" data-id="${a.id}" aria-label="Nombre"><textarea rows="1" data-ch="aObs" data-g="${g.id}" data-id="${a.id}" placeholder="Sin observaciones" aria-label="Observaciones de ${esc(a.nombre)}">${esc(a.obs || '')}</textarea><button class="btn icon ghost danger" data-act="delAl" data-g="${g.id}" data-id="${a.id}" title="Eliminar a ${esc(a.nombre)}">✕</button></li>`).join('')}</ul>`
+        ${g.alumnos.length ? `<div class="alist-h"><span>Nombre</span><span>Etiquetas <span class="muted">(NEAE, refuerzo…; las anotaciones, en su ficha)</span></span></div>
+          <ul class="alist">${g.alumnos.map((a) => `<li><input type="text" value="${esc(a.nombre)}" data-ch="aNombre" data-g="${g.id}" data-id="${a.id}" aria-label="Nombre"><div class="alist-etq">${etqsHtml(g, a)}</div><span class="alist-acc"><button class="btn sm ghost" data-act="ficha" data-id="${a.id}" title="Ficha de ${esc(a.nombre)}${a.obs ? ' (tiene anotaciones)' : ''}">Ficha${a.obs ? ' ·<span aria-hidden="true">✎</span>' : ''}</button><button class="btn icon ghost danger" data-act="delAl" data-g="${g.id}" data-id="${a.id}" title="Eliminar a ${esc(a.nombre)}">✕</button></span></li>`).join('')}</ul>`
           : '<p class="muted small">Este grupo no tiene alumnos.</p>'}
         <details ${g.alumnos.length ? '' : 'open'}>
           <summary class="small" style="cursor:pointer;font-weight:600">Añadir alumnos pegando una lista</summary>
@@ -1683,6 +1798,25 @@
     resGrupo: (d) => { ui.resGrupoId = d.id; render(); },
     resEval: (d) => { ui.resEval = d.ev === 'F' ? 'F' : Number(d.ev); render(); },
     ficha: (d) => showFicha(d.id),
+    etqEdit: (d, el) => abrirEtq(d, el),
+    etqAdd: (d, el) => {
+      const a = alumnoDe(d), inp = el.closest('.etq-ed')?.querySelector('.etq-in');
+      const t = d.n != null ? d.n : normEtq(inp && inp.value);
+      if (!a || !t) return inp && inp.focus();
+      const primera = !Object.keys(S.etiquetas).length;
+      if (!ponerEtq(S, a, t)) { toast(`${a.nombre} ya tiene la etiqueta «${t}»`); return inp && inp.select(); }
+      trasEtq(d, el);
+      if (primera && !CLAVE) toast('Las etiquetas son datos sensibles: protégelas con una contraseña en Ajustes → Contraseña');
+    },
+    etqQuitar: (d, el) => {
+      const a = alumnoDe(d);
+      if (!a) return;
+      a.etq = (a.etq || []).filter((x) => x !== d.n);
+      if (!a.etq.length) delete a.etq;
+      limpiarEtiquetas(S);
+      trasEtq(d, el);
+    },
+    etqColor: (d, el) => { if (S.etiquetas[d.n] == null) return; S.etiquetas[d.n] = Number(d.c); trasEtq(d, el); },
     closeModal: () => closeModal(),
     closePopover: () => closePopover(true),
     instalar: () => instalar(),
@@ -1907,10 +2041,9 @@
       const v = el.value.trim();
       const primera = v && !S.grupos.some((g) => g.alumnos.some((x) => x.obs));
       if (v) a.obs = v; else delete a.obs;
-      ui.obsCambiada = true;
+      ui.obsCambiada = true; // la lista de Ajustes indica quién tiene anotaciones
       save();
-      // La marca 📝 de las tablas se actualiza al cerrar la ficha o cambiar de pantalla
-      if (primera && !CLAVE) toast('Las observaciones son datos sensibles: protégelas con una contraseña en Ajustes → Contraseña');
+      if (primera && !CLAVE) toast('Las anotaciones son datos sensibles: protégelas con una contraseña en Ajustes → Contraseña');
     },
     aNombre: (el) => {
       const a = grupoById(el.dataset.g).alumnos.find((x) => x.id === el.dataset.id);
@@ -2356,7 +2489,7 @@
     const e = entradaArchivo(id);
     if (!e) return;
     const nA = e.datos.grupos.reduce((t, g) => t + g.alumnos.length, 0);
-    if (!confirm(`¿Borrar del archivo «${e.nombre}» (${e.datos.grupos.length} grupos, ${nA} alumnos, ${e.datos.pruebas.length} pruebas)? Se borrarán sus notas y observaciones de este dispositivo.`)) return;
+    if (!confirm(`¿Borrar del archivo «${e.nombre}» (${e.datos.grupos.length} grupos, ${nA} alumnos, ${e.datos.pruebas.length} pruebas)? Se borrarán sus notas, etiquetas y anotaciones de este dispositivo.`)) return;
     if (!confirm(`Última confirmación: «${e.nombre}» no se podrá recuperar salvo desde una copia de seguridad que lo incluya. ¿Borrarlo?`)) return;
     salirArchivo();
     S.archivo = S.archivo.filter((x) => x.id !== id);
@@ -3059,7 +3192,7 @@
   }
   function closeModal() {
     const m = $('#modal'); m.hidden = true; m.innerHTML = '';
-    if (ui.obsCambiada) { ui.obsCambiada = false; render(); } // la marca 📝 de las tablas
+    if (ui.obsCambiada) { ui.obsCambiada = false; render(); } // etiquetas o anotaciones cambiadas en la ficha
   }
 
   /* =========================================================
@@ -3076,6 +3209,9 @@
     ];
     s.grupos = ['1º Bach A', '1º Bach B', '2º Bach A', '3º ESO B'].map((n, i) => ({ id: uid(), nombre: n, marcoId: guessMarco(n, s.marcos), alumnos: nombres[i].map((x) => ({ id: uid(), nombre: x })) }));
     const [g1A, g1B, g2A, g3B] = s.grupos;
+    [[g1A, 1, 'NEAE'], [g1A, 1, 'Adaptación curricular'], [g1A, 5, 'Refuerzo'], [g1B, 3, 'Repetidor'], [g2A, 0, 'NEAE'], [g3B, 4, 'Refuerzo'], [g3B, 2, 'Plan de acogida']]
+      .forEach(([g, i, t]) => ponerEtq(s, g.alumnos[i], t));
+    g1A.alumnos[1].obs = 'Más tiempo en los exámenes escritos (informe de orientación de octubre).';
     let seed = 7;
     const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
     const mk = (grupos, nombre, ev, fecha, qs, modo = 'preguntas') => {
@@ -3140,6 +3276,7 @@
     }
   });
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.matches('.etq-in')) { e.preventDefault(); if (!soloLectura()) actions.etqAdd(e.target.dataset, e.target); return; }
     if (e.key === 'Escape' && popAnchor) return closePopover(true);
     if (e.key === 'Escape' && !$('#modal').hidden) return closeModal();
     gridKey(e);
