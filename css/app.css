@@ -680,3 +680,20 @@ table.grid td.name .nm { overflow: hidden; text-overflow: ellipsis; white-space:
 .ord-b:disabled { opacity: .3; cursor: default; }
 .plist-nota { padding: 10px 8px 2px; margin: 0; }
 .ord.vacio { width: 22px; }
+
+/* ---------- Ajustes: curso, zona de peligro y confirmación escrita (1.14.0) ---------- */
+.conseq { margin: 6px 0 10px; padding-left: 20px; }
+.conseq li { margin: 3px 0; }
+.btn.danger-solid { background: var(--rouge); border-color: var(--rouge); color: #fff; }
+.btn.danger-solid:hover:not(:disabled) { filter: brightness(1.08); }
+.btn.danger-solid:disabled { background: var(--rouge-soft); border-color: color-mix(in srgb, var(--rouge) 35%, transparent); color: color-mix(in srgb, var(--rouge) 70%, var(--ink)); cursor: not-allowed; }
+:root[data-theme="dark"] .btn.danger-solid:not(:disabled) { color: #1b0b0d; }
+.peligro-card { border: 1px solid color-mix(in srgb, var(--rouge) 45%, transparent); }
+.peligro-card h3 { color: var(--rouge); }
+.subtabs button.peligro { color: var(--rouge); margin-left: auto; }
+.subtabs button.peligro.on { background: var(--rouge-soft); color: var(--rouge); }
+.fuerte { display: flex; flex-direction: column; gap: 10px; }
+.fuerte-p { color: var(--ink); background: var(--chip-grey); padding: 0 6px; border-radius: 5px; font-family: ui-monospace, Consolas, monospace; font-weight: 700; user-select: all; }
+.fuerte input { font-family: ui-monospace, Consolas, monospace; }
+.archbanner.ejemplo { background: var(--bleu-soft); border-color: color-mix(in srgb, var(--bleu) 40%, transparent); }
+.archbanner.ejemplo > div { flex: 1; }

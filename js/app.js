@@ -239,7 +239,7 @@
     const json = JSON.stringify(root);
     if (json.length > LIMITE_AVISO && !avisoEspacio) {
       avisoEspacio = true;
-      setTimeout(() => alert('Los datos ocupan ya mucho espacio en este dispositivo. Guarda una copia y borra los cursos cerrados que ya no necesites consultar (Ajustes → Datos y copias).'), 0);
+      setTimeout(() => alert('Los datos ocupan ya mucho espacio en este dispositivo. Guarda una copia y borra los cursos cerrados que ya no necesites consultar (Ajustes → Curso).'), 0);
     }
     if (CLAVE) {
       // Guardado cifrado (asíncrono, en orden). Si la contraseña cambia mientras tanto, se descarta.
@@ -717,10 +717,10 @@
     if (!['pruebas', 'resultados', 'grupos', 'programacion', 'config'].includes(ui.tab)) ui.tab = 'pruebas'; // «Calificar» ya no es una pestaña (1.12.0)
     recordarNav();
     const views = { pruebas: viewPruebas, resultados: viewResultados, grupos: viewGrupos, programacion: viewProgramacion, config: viewConfig };
-    app.innerHTML = bannerArchivo() + (views[ui.tab] || viewPruebas)();
+    app.innerHTML = bannerArchivo() + bannerEjemplo() + (views[ui.tab] || viewPruebas)();
     document.body.classList.toggle('archivo', !!ARCH);
     aplicarSoloLectura(app);
-    if (ui.tab === 'config' && ui.cfgTab === 'datos' && !ARCH) fillPersistStatus();
+    if (ui.tab === 'config' && ui.cfgTab === 'aplicacion') fillPersistStatus();
     renderBackupBadge();
     renderCursoPick();
   }
@@ -747,16 +747,18 @@
     el.className = 'sub' + (pending && days >= 7 ? ' warn' : '');
   }
 
+  const appVacia = () => !ARCH && !S.grupos.length && !S.pruebas.length && !(S.archivo || []).length;
   function needSetup() {
     if (!S.grupos.length) {
+      const vacia = appVacia();
       return `<div class="card empty">
         <h2>¡Hola! 👋</h2>
         <p>Para empezar, importa tus grupos y alumnos desde una plantilla Excel.</p>
-        <p class="small">¿Quieres probar antes? Carga unos datos de ejemplo y juega con ellos.</p>
+        ${vacia ? '<p class="small">¿Quieres probar antes? Carga unos datos de ejemplo y juega con ellos: cuando quieras empezar de verdad, se borran con un botón.</p>' : ''}
         <div class="row" style="justify-content:center">
           <button class="btn primary" data-act="openImport">Importar alumnos</button>
           <button class="btn" data-act="goCfg" data-t="grupos">Crearlos a mano</button>
-          <button class="btn" data-act="demo">Cargar ejemplo</button>
+          ${vacia ? '<button class="btn" data-act="demo">Cargar ejemplo</button>' : ''}
         </div></div>`;
     }
     return '';
@@ -1396,13 +1398,15 @@
   ];
   const CFG_TABS = [
     ['datos', 'Datos y copias'],
+    ['curso', 'Curso'],
     ['seguridad', 'Contraseña'],
-    ['apariencia', 'Apariencia']
+    ['aplicacion', 'Aplicación'],
+    ['peligro', 'Zona de peligro', 'peligro']
   ];
   // En qué pestaña está cada sección (para los enlaces del tipo goCfg)
-  const PESTANA_DE = { grupos: 'grupos', criterios: 'programacion', calculo: 'programacion', datos: 'config', seguridad: 'config', apariencia: 'config' };
-  const subtabs = (tabs, sel, label) => `<nav class="subtabs" aria-label="${label}">${tabs.map(([k, t]) =>
-    `<button class="${k === sel ? 'on' : ''}" data-act="cfgTab" data-t="${k}">${t}</button>`).join('')}</nav>`;
+  const PESTANA_DE = { grupos: 'grupos', criterios: 'programacion', calculo: 'programacion', datos: 'config', curso: 'config', seguridad: 'config', aplicacion: 'config', apariencia: 'config', peligro: 'config' };
+  const subtabs = (tabs, sel, label) => `<nav class="subtabs" aria-label="${label}">${tabs.map(([k, t, cls]) =>
+    `<button class="${k === sel ? 'on' : ''} ${cls || ''}" data-act="cfgTab" data-t="${k}">${t}</button>`).join('')}</nav>`;
 
   function viewGrupos() { return cfgGrupos(); }
 
@@ -1413,11 +1417,14 @@
   }
 
   function viewConfig() {
+    if (ui.cfgTab === 'apariencia') ui.cfgTab = 'aplicacion'; // 1.14.0: Apariencia está dentro de Aplicación
     if (!CFG_TABS.some(([k]) => k === ui.cfgTab)) ui.cfgTab = 'datos';
-    const views = { datos: cfgDatos, seguridad: cfgSeguridad, apariencia: cfgApariencia };
+    const views = { datos: cfgDatos, curso: cfgCurso, seguridad: cfgSeguridad, aplicacion: cfgAplicacion, peligro: cfgPeligro };
     if (ARCH) {
-      views.datos = cfgDatosArchivo;
-      views.seguridad = () => '<div class="card narrow"><p class="small">La contraseña protege todos los cursos a la vez. Para cambiarla, <button class="linkbtn" data-act="volverActual">vuelve al curso actual</button>.</p></div>';
+      const desdeActual = (que) => () => `<div class="card narrow"><p class="small">${que} Para hacerlo, <button class="linkbtn" data-act="volverActual">vuelve al curso actual</button>.</p></div>`;
+      views.datos = views.curso = cfgDatosArchivo;
+      views.seguridad = desdeActual('La contraseña protege todos los cursos a la vez.');
+      views.peligro = desdeActual('Borrar datos se hace desde el curso actual.');
     }
     return subtabs(CFG_TABS, ui.cfgTab, 'Secciones de ajustes') + views[ui.cfgTab]();
   }
@@ -1628,23 +1635,12 @@
   // ---- Datos y copias ----
   function cfgDatos() {
     const last = S.lastBackup ? new Date(S.lastBackup).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' }) : null;
-    const ins = window.Instalar ? Instalar.estado() : { instalada: false, puedePrompt: false, ios: false, plataforma: 'escritorio' };
     return `<div class="card narrow stack">
-      <div>
-        <h3>Instalar como aplicación</h3>
-        ${ins.instalada
-          ? `<p class="small"><span class="ok-dot"></span> <b>Estás usando la app instalada.</b> Ábrela siempre desde su icono.</p>`
-          : `<p class="small">Instalada tiene su propio icono, funciona sin conexión y <b>protege mejor los datos</b>: ${ins.ios ? 'en iPhone y iPad, Safari borra los datos de las webs que no se abren en 7 días, pero no los de las apps de la pantalla de inicio.' : 'el navegador no los borra al hacer limpieza de espacio.'}</p>
-             <div class="row"><button class="btn primary" data-act="instalar">${ins.puedePrompt ? 'Instalar ahora' : 'Cómo instalarla'}</button></div>`}
-        <p class="small muted" id="persist-status" style="margin-top:8px"></p>
-        <p class="small" style="margin-top:6px"><button class="linkbtn" data-act="verGuia">Ver la guía de inicio</button>: por qué instalarla, ponerle contraseña y guardar copias.</p>
-      </div>
-      <hr class="sep">
       <div>
         <h3>Copia de seguridad</h3>
         <p class="small">Los datos se guardan <b>solo en este dispositivo</b> (no se suben a internet). Guarda una copia a menudo, y úsala también para pasar los datos del ordenador al móvil o al revés.</p>
         <p class="small muted">${last ? 'Última copia: ' + esc(last) : 'Todavía no has guardado ninguna copia.'}</p>
-        <label class="field" style="max-width:420px">Nombre del curso (aparece en el nombre de los archivos)<input type="text" value="${esc(S.curso)}" placeholder="p. ej. Filosofía 2026-27" data-ch="curso"></label>
+        <p class="small muted">Los archivos se llaman como el curso${S.curso ? ` («${esc(S.curso)}»)` : ''}: se cambia en <button class="linkbtn" data-act="cfgTab" data-t="curso">Curso</button>.</p>
         <div class="row" style="margin-top:10px">
           <button class="btn primary" data-act="backup">${CLAVE ? 'Guardar copia cifrada' : 'Guardar copia'}</button>
           <label class="btn">Cargar copia<input type="file" accept=".json,application/json" data-ch="restore" hidden></label>
@@ -1658,19 +1654,61 @@
         <p class="small">Un Excel con las notas de cada grupo por evaluación, la final, las notas de cada prueba y los criterios.</p>
         <button class="btn" data-act="exportXlsx">Exportar a Excel</button>
       </div>
+    </div>`;
+  }
+
+  // ---- Curso: su nombre, cerrarlo y el archivo de cursos cerrados ----
+  function cfgCurso() {
+    return `<div class="card narrow stack">
+      <div>
+        <h3>Nombre del curso</h3>
+        <label class="field" style="max-width:420px">Aparece en el nombre de las copias y del Excel<input type="text" value="${esc(S.curso)}" placeholder="p. ej. Filosofía 2026-27" data-ch="curso"></label>
+      </div>
       <hr class="sep">
       ${cfgCursosCerrados()}
+    </div>`;
+  }
+
+  // ---- Aplicación: apariencia, instalar, guía, manual y versión ----
+  function cfgAplicacion() {
+    const ins = window.Instalar ? Instalar.estado() : { instalada: false, puedePrompt: false, ios: false, plataforma: 'escritorio' };
+    return `<div class="card narrow stack">
+      ${cfgApariencia()}
       <hr class="sep">
       <div>
-        <h3>Probar y empezar de cero</h3>
-        <p class="small">Los datos de ejemplo y «Borrar todo» sustituyen todo lo que hay en este dispositivo. Guarda antes una copia.</p>
-        <div class="row">
-          <button class="btn" data-act="demo">Cargar datos de ejemplo</button>
-          <button class="btn danger" data-act="reset">Borrar todo</button>
-        </div>
+        <h3>Instalar como aplicación</h3>
+        ${ins.instalada
+          ? `<p class="small"><span class="ok-dot"></span> <b>Estás usando la app instalada.</b> Ábrela siempre desde su icono.</p>`
+          : `<p class="small">Instalada tiene su propio icono, funciona sin conexión y <b>protege mejor los datos</b>: ${ins.ios ? 'en iPhone y iPad, Safari borra los datos de las webs que no se abren en 7 días, pero no los de las apps de la pantalla de inicio.' : 'el navegador no los borra al hacer limpieza de espacio.'}</p>
+             <div class="row"><button class="btn primary" data-act="instalar">${ins.puedePrompt ? 'Instalar ahora' : 'Cómo instalarla'}</button></div>`}
+        <p class="small muted" id="persist-status" style="margin-top:8px"></p>
+        <p class="small" style="margin-top:6px"><button class="linkbtn" data-act="verGuia">Ver la guía de inicio</button>: por qué instalarla, ponerle contraseña y guardar copias.</p>
       </div>
+      <hr class="sep">
       <p class="small"><button class="linkbtn" data-act="manual" data-s="empezar">Manual de uso</button>: cómo se usa la app, cómo se calculan las notas y una chuleta para imprimir.</p>
       <p class="small muted">Ágora · notas · <button class="linkbtn" data-act="novedades">versión ${esc(window.APP_VERSION || '')}</button>${self.APP_BUILD && self.APP_BUILD !== '__BUILD__' ? ` · publicación <code>${esc(self.APP_BUILD)}</code>` : ' · copia local'}</p>
+    </div>`;
+  }
+
+  // ---- Zona de peligro: borrar todo (con confirmación escrita, como al borrar un repositorio) ----
+  function cfgPeligro() {
+    const R = raiz(), arch = (R.archivo || []).length;
+    const nA = S.grupos.reduce((t, g) => t + g.alumnos.length, 0);
+    return `<div class="card narrow stack peligro-card">
+      <div>
+        <h3>Borrar todos los datos</h3>
+        <p class="small">Deja la app vacía, como recién instalada. Se borra de este dispositivo:</p>
+        <ul class="small conseq">
+          <li>El curso actual: <b>${S.grupos.length} grupos, ${nA} alumnos y ${S.pruebas.length} pruebas</b>, con sus notas, etiquetas y anotaciones.</li>
+          ${arch ? `<li><b>${arch === 1 ? 'El curso cerrado' : `Los ${arch} cursos cerrados`}</b> del archivo.</li>` : ''}
+          ${CLAVE ? '<li>La <b>contraseña</b>.</li>' : ''}
+        </ul>
+        <p class="small"><b>No se puede deshacer.</b> Solo podrás recuperar los datos desde una copia de seguridad.</p>
+        <div class="row" style="margin-top:10px">
+          <button class="btn" data-act="backup">Guardar antes una copia</button>
+          <button class="btn danger-solid" data-act="reset">Borrar todos los datos…</button>
+        </div>
+      </div>
     </div>`;
   }
 
@@ -1732,7 +1770,7 @@
 
   // ---- Apariencia ----
   function cfgApariencia() {
-    return `<div class="card narrow">
+    return `<div>
       <h3>Tema</h3>
       <div class="radio-list">
         ${[['auto', 'Automático', 'Como el sistema del dispositivo'], ['claro', 'Claro', ''], ['oscuro', 'Oscuro', '']].map(([v, t, sub]) => `<label><input type="radio" name="tema" value="${v}" ${window.Tema && Tema.get() === v ? 'checked' : ''} data-ch="tema"><span>${t}${sub ? `<small>${sub}</small>` : ''}</span></label>`).join('')}
@@ -1795,7 +1833,7 @@
     if (ui.tab === 'resultados') return 'resultados';
     if (ui.tab === 'grupos') return 'grupos';
     if (ui.tab === 'programacion') return ui.progTab === 'calculo' ? 'final' : 'porcentajes';
-    return { datos: 'copias', seguridad: 'contrasena', apariencia: 'que-es' }[ui.cfgTab] || 'empezar';
+    return { datos: 'copias', curso: 'cerrar-curso', seguridad: 'contrasena', aplicacion: 'que-es', peligro: 'copias' }[ui.cfgTab] || 'empezar';
   }
 
   // Recordar la sección elegida dentro de Programación o de Ajustes
@@ -1842,11 +1880,11 @@
     goCfg: (d) => { ponerSeccion(d.t); go(PESTANA_DE[d.t] || 'config'); },
     ordMarco: (d) => moverMarco(d.id, Number(d.d)),
     ordGrupo: (d) => moverGrupo(d.id, Number(d.d)),
+    // Los datos de ejemplo solo se cargan con la app vacía (nunca encima de datos de verdad)
     demo: () => {
-      const R = raiz();
-      if ((R.pruebas.length || R.grupos.length || (R.archivo || []).length) && !confirm(`Esto sustituye TODOS los datos actuales${(R.archivo || []).length ? ', también los cursos cerrados,' : ''} por datos de ejemplo. ¿Seguro?`)) return;
-      salirArchivo();
-      S = demoState(); save(); go('resultados');
+      if (!appVacia()) return toast('Los datos de ejemplo solo se pueden cargar con la app vacía');
+      const autolock = S.settings.autolock;
+      S = demoState(); S.settings.autolock = autolock; save(); go('resultados');
       toast('Datos de ejemplo cargados');
     },
     selPrueba: (d) => abrirPruebaEn(pruebaById(d.id), 'preparar'),
@@ -2115,13 +2153,56 @@
       toast('Datos borrados. Puedes cargar una copia de seguridad.');
     },
     reset: () => {
-      if (!confirm('¿Borrar TODOS los datos de este dispositivo? Asegúrate de tener una copia de seguridad.')) return;
-      if (!confirm('Última confirmación: se borrarán grupos, alumnos, pruebas y notas' + ((raiz().archivo || []).length ? ', los cursos cerrados' : '') + (CLAVE ? ', y la contraseña.' : '.'))) return;
-      claveGen++; CLAVE = null;
-      salirArchivo();
-      S = defaultState(); save(); go('config');
+      const R = raiz();
+      const palabra = normPalabra(R.curso) || 'BORRAR';
+      confirmarFuerte({
+        titulo: 'Borrar todos los datos',
+        texto: `Se borrarán de este dispositivo el curso actual${(R.archivo || []).length ? ', los cursos cerrados' : ''}${CLAVE ? ' y la contraseña' : ''}. <b>No se puede deshacer</b>: solo podrás recuperarlos desde una copia de seguridad.`,
+        palabra, boton: 'Borrar todos los datos',
+        ok: () => {
+          claveGen++; CLAVE = null;
+          salirArchivo();
+          S = defaultState(); save(); reiniciarVista(); go('pruebas');
+          toast('Datos borrados: la app está vacía');
+        }
+      });
+    },
+    fuerteOk: () => {
+      const inp = $('#fuerte-in');
+      if (!fuerte || !inp || normPalabra(inp.value) !== fuerte.palabra) return;
+      const f = fuerte; fuerte = null; closeModal(); f.ok();
+    },
+    salirEjemplo: () => openModal(`<header><h2>Empezar con tus datos</h2><button class="btn ghost" data-act="closeModal">✕</button></header>
+      <p class="small">Se borran los datos de ejemplo${S.grupos.length ? ' (y lo que hayas añadido mientras los probabas)' : ''} y la app queda vacía, lista para importar tus grupos.</p>
+      <div class="row" style="justify-content:flex-end;gap:8px;margin-top:14px">
+        <button class="btn" data-act="closeModal">Seguir con el ejemplo</button>
+        <button class="btn primary" data-act="salirEjemploOk">Borrar el ejemplo y empezar</button></div>`),
+    salirEjemploOk: () => {
+      if (!S || !S.ejemplo) return closeModal();
+      const autolock = S.settings.autolock;
+      closeModal(); salirArchivo();
+      S = defaultState(); S.settings.autolock = autolock; save(); reiniciarVista(); go('pruebas');
+      toast('Listo: ya puedes importar tus grupos');
     }
   };
+
+  /* Confirmación fuerte (como al borrar un repositorio): hay que escribir una palabra para poder
+   * pulsar el botón. Para lo que no se puede deshacer. */
+  let fuerte = null;
+  const normPalabra = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  function confirmarFuerte(o) {
+    fuerte = o;
+    openModal(`<header><h2>${esc(o.titulo)}</h2><button class="btn ghost" data-act="closeModal">✕</button></header>
+      <div class="fuerte">
+        <p class="small">${o.texto}</p>
+        <label class="field"><span>Para confirmarlo, escribe <b class="fuerte-p">${esc(o.palabra)}</b></span>
+          <input type="text" id="fuerte-in" autocomplete="off" spellcheck="false" data-palabra="${esc(o.palabra)}"></label>
+        <div class="row" style="justify-content:flex-end;gap:8px;margin-top:6px">
+          <button class="btn" data-act="closeModal">Cancelar</button>
+          <button class="btn danger-solid" id="fuerte-ok" data-act="fuerteOk" disabled>${esc(o.boton)}</button></div>
+      </div>`);
+    setTimeout(() => $('#fuerte-in')?.focus(), 0);
+  }
 
   const changes = {
     cursoSel: (el) => (el.value ? verCurso(el.value) : volverActual()),
@@ -2645,12 +2726,17 @@
     const e = entradaArchivo(id);
     if (!e) return;
     const nA = e.datos.grupos.reduce((t, g) => t + g.alumnos.length, 0);
-    if (!confirm(`¿Borrar del archivo «${e.nombre}» (${e.datos.grupos.length} grupos, ${nA} alumnos, ${e.datos.pruebas.length} pruebas)? Se borrarán sus notas, etiquetas y anotaciones de este dispositivo.`)) return;
-    if (!confirm(`Última confirmación: «${e.nombre}» no se podrá recuperar salvo desde una copia de seguridad que lo incluya. ¿Borrarlo?`)) return;
-    salirArchivo();
-    S.archivo = S.archivo.filter((x) => x.id !== id);
-    save(); reiniciarVista(); render();
-    toast(`«${e.nombre}» borrado del archivo`);
+    confirmarFuerte({
+      titulo: 'Borrar un curso cerrado',
+      texto: `Se borrará del archivo «${esc(e.nombre)}»: ${e.datos.grupos.length} grupos, ${nA} alumnos y ${e.datos.pruebas.length} pruebas, con sus notas, etiquetas y anotaciones. <b>No se puede deshacer</b>: solo podrás recuperarlo desde una copia de seguridad que lo incluya (o con «Guardar copia» de este curso, antes de borrarlo).`,
+      palabra: normPalabra(e.nombre), boton: 'Borrar este curso',
+      ok: () => {
+        salirArchivo();
+        S.archivo = S.archivo.filter((x) => x.id !== id);
+        save(); reiniciarVista(); render();
+        toast(`«${e.nombre}» borrado del archivo`);
+      }
+    });
   }
 
   // Selector de curso en la cabecera (solo si hay cursos cerrados)
@@ -2667,6 +2753,15 @@
   }
 
   // Aviso fijo mientras se consulta un curso cerrado
+  // Aviso fijo mientras se usan los datos de ejemplo
+  function bannerEjemplo() {
+    if (ARCH || !S.ejemplo) return '';
+    return `<div class="archbanner ejemplo noprint" role="status">
+      <div><b>Estás viendo datos de ejemplo</b><br><span class="small">Sirven para probar la app: no son tus alumnos. Cuando quieras empezar de verdad, bórralos con un clic.</span></div>
+      <button class="btn primary" data-act="salirEjemplo">Empezar con mis datos</button>
+    </div>`;
+  }
+
   function bannerArchivo() {
     if (!ARCH) return '';
     const e = entradaArchivo(ARCH.id) || {};
@@ -2704,8 +2799,13 @@
     const arch = S.archivo || [];
     return `<div>
         <h3>Cerrar el curso</h3>
-        <p class="small">Al terminar el curso, guárdalo en el <b>archivo</b>: quedará para consultarlo, imprimirlo y exportarlo, sin poder modificarlo por error, y empezarás el curso nuevo con la misma configuración o de cero.</p>
-        <button class="btn" data-act="abrirCerrarCurso" ${S.grupos.length || S.pruebas.length ? '' : 'disabled title="No hay nada que cerrar todavía"'}>Cerrar el curso…</button>
+        <p class="small">Hazlo al <b>terminar el curso</b>, cuando las notas ya sean definitivas. Al cerrarlo:</p>
+        <ul class="small conseq">
+          <li>Se descarga antes una <b>copia de seguridad</b> de todo.</li>
+          <li>El curso pasa al <b>archivo, en solo lectura</b>: podrás consultarlo, imprimirlo y exportarlo, pero no cambiarlo por error (para corregir algo puntual, «Permitir cambios»).</li>
+          <li>Empiezas el <b>curso nuevo</b>, con la misma configuración o de cero.</li>
+        </ul>
+        <button class="btn" data-act="abrirCerrarCurso" ${S.ejemplo ? 'disabled title="Son datos de ejemplo: no hay curso que cerrar"' : S.grupos.length || S.pruebas.length ? '' : 'disabled title="No hay nada que cerrar todavía"'}>Cerrar el curso…</button>
       </div>
       ${arch.length ? `<div>
         <h3>Cursos cerrados</h3>
@@ -3356,6 +3456,7 @@
    * ========================================================= */
   function demoState() {
     const s = defaultState();
+    s.ejemplo = true; // aviso fijo arriba hasta que se empiece con los datos de verdad
     s.curso = 'Ejemplo Filosofía';
     const nombres = [
       ['Álvarez Ruiz, Lucía', 'Benítez Mora, Hugo', 'Castro Gil, Martina', 'Díaz Prieto, Leo', 'Escobar Vela, Sofía', 'Fernández Ortega, Mateo', 'García Soto, Valeria', 'Herrera León, Pablo'],
@@ -3425,6 +3526,7 @@
     if (fn) fn(el);
   });
   document.addEventListener('input', (e) => {
+    if (e.target.id === 'fuerte-in') { const b = $('#fuerte-ok'); if (b) b.disabled = normPalabra(e.target.value) !== e.target.dataset.palabra; return; }
     // feedback inmediato en la tabla de notas
     if (e.target.matches('#calgrid input')) {
       const v = parseNum(e.target.value), max = Number(e.target.dataset.max);
@@ -3432,6 +3534,7 @@
     }
   });
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.id === 'fuerte-in') { e.preventDefault(); actions.fuerteOk(); return; }
     if (e.key === 'Enter' && e.target.matches('.etq-in')) { e.preventDefault(); if (!soloLectura()) actions.etqAdd(e.target.dataset, e.target); return; }
     if (e.key === 'Escape' && popAnchor) return closePopover(true);
     if (e.key === 'Escape' && !$('#modal').hidden) return closeModal();
@@ -3444,7 +3547,7 @@
   if (window.ResizeObserver && $('.top')) new ResizeObserver(medirCabecera).observe($('.top'));
   else window.addEventListener('resize', medirCabecera);
   medirCabecera();
-  document.addEventListener('instalar-cambio', () => { updateInstallBtn(); if (ui.tab === 'config' && ui.cfgTab === 'datos') render(); });
+  document.addEventListener('instalar-cambio', () => { updateInstallBtn(); if (ui.tab === 'config' && ui.cfgTab === 'aplicacion') render(); });
   window.addEventListener('load', updateInstallBtn); // pwa.js se carga después de app.js
   window.addEventListener('scroll', () => { if (popAnchor && !$('#popover').classList.contains('sheet')) closePopover(); }, { passive: true });
   document.addEventListener('focusin', (e) => {
