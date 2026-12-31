@@ -36,7 +36,7 @@ Lo pesado de evaluar por criterios no es poner la nota de un examen, sino saber 
 
 ## Qué incluye
 
-Cinco pestañas, según el trabajo de cada día: **Pruebas** (prepararlas y calificarlas), **Resultados**, **Grupos** (grupos, alumnos y etiquetas), **Programación** (criterios, porcentajes y cálculo de notas) y **Ajustes** (copias, curso, contraseña, aplicación y zona de peligro).
+Cinco pestañas, según el trabajo de cada día: **Grupos** (grupos, alumnos y etiquetas), **Pruebas** (prepararlas y calificarlas), **Resultados**, **Programación** (criterios, porcentajes y cálculo de notas) y **Ajustes** (copias, curso, contraseña, aplicación y zona de peligro).
 
 - **Criterios oficiales de Aragón** de las cuatro materias, agrupados por competencia específica. Puedes concretar su redacción como en tu programación y volver a la oficial cuando quieras.
 - **La nota sale siempre de los criterios.** Por defecto todos cuentan igual; si quieres, das a cada criterio su porcentaje en cada evaluación (tienen que sumar 100 %: si no, la app avisa y no calcula esa nota).

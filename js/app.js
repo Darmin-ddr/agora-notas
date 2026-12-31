@@ -1878,6 +1878,8 @@
     borrarCurso: (d) => borrarCurso(d.id),
     go: (d) => go(d.tab),
     goCfg: (d) => { ponerSeccion(d.t); go(PESTANA_DE[d.t] || 'config'); },
+    // El logo y el nombre llevan al inicio: la lista de pruebas del grupo en el que se estaba
+    inicio: () => { closeModal(); closePopover(); ui.pruebaId = null; go('pruebas'); },
     ordMarco: (d) => moverMarco(d.id, Number(d.d)),
     ordGrupo: (d) => moverGrupo(d.id, Number(d.d)),
     // Los datos de ejemplo solo se cargan con la app vacía (nunca encima de datos de verdad)
@@ -2571,7 +2573,7 @@
    * Cerrar el curso y cursos cerrados (archivo)
    * ========================================================= */
   // Acciones y cambios que se permiten al consultar un curso cerrado (todo lo demás, no)
-  const LECTURA_ACT = new Set(['go', 'goCfg', 'selPrueba', 'pMarco', 'pEvalSel', 'volverPruebas', 'goPrueba', 'abrirPrueba', 'verPruebas',
+  const LECTURA_ACT = new Set(['go', 'goCfg', 'inicio', 'selPrueba', 'pMarco', 'pEvalSel', 'volverPruebas', 'goPrueba', 'abrirPrueba', 'verPruebas',
     'abrirP', 'pVista', 'pGrupoNav', 'verSinGrupo',
     'goPct', 'goCalificar', 'calGrupo', 'resGrupo', 'resEval', 'ficha', 'closeModal', 'closePopover', 'explica', 'critInfo', 'print',
     'exportXlsx', 'cfgTab', 'cfgMarco', 'cfgGrupo', 'novedades', 'verGuia', 'instalar', 'guiaInstalar', 'guiaCopias', 'bloquear',

@@ -7,7 +7,7 @@ Historial de cambios de Ágora · notas. La app muestra este mismo archivo en su
 
 ## 2.0.0 — 2026-12-31
 
-Una interfaz nueva, ordenada según el trabajo de cada día: **Pruebas · Resultados · Grupos · Programación · Ajustes**. Tus datos y tus notas no cambian.
+Una interfaz nueva, ordenada según el trabajo de cada día: **Grupos · Pruebas · Resultados · Programación · Ajustes**. Tus datos y tus notas no cambian.
 
 - **Pruebas y Calificar, en una sola pestaña.** Cada prueba es una **tarjeta** con su fecha, sus criterios, cuántos alumnos tienen ya nota, su peso y su peso real. Al abrirla hay dos apartados: **Calificar** (la tabla de notas) y **Preparar** (nombre, grupos, preguntas y criterios).
 - **Por materia o por grupo**: elige cómo ver las pruebas. Las materias se ven como cajas con sus grupos dentro, y la evaluación filtra las tarjetas de debajo. Por grupo, las pruebas compartidas lo indican («También en 1º Bach B»).
@@ -18,6 +18,7 @@ Una interfaz nueva, ordenada según el trabajo de cada día: **Pruebas · Result
 - **Ajustes**, solo para la app: *Datos y copias*, *Curso* (su nombre, cerrarlo y los cursos cerrados), *Contraseña*, *Aplicación* (tema, instalar, guía, manual y versión) y **Zona de peligro**.
 - **Borrar todos los datos** dice exactamente qué se borra, ofrece guardar antes una copia y, como al borrar un repositorio, el botón no se activa hasta que escribes el nombre del curso. Lo mismo para **borrar un curso cerrado** del archivo.
 - **Cerrar el curso** explica antes qué pasa: copia de seguridad, el curso al archivo en solo lectura y un curso nuevo.
+- Pulsando el **logo o el nombre** de la app vuelves al inicio: la lista de pruebas del grupo en el que estabas.
 - El **selector de curso** de la cabecera se ve siempre, también antes de cerrar el primer curso, y se oculta con la app bloqueada.
 - **Datos de ejemplo**: solo se pueden cargar con la app vacía. Mientras los usas, un aviso fijo lo recuerda, con un botón para borrarlos y empezar con tus datos.
 - El **manual** y su chuleta, al día con la nueva interfaz, con capturas nuevas.
