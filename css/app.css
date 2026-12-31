@@ -49,7 +49,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tricolore span:nth-child(1) { background: var(--bleu); }
 .tricolore span:nth-child(2) { background: #d9a441; }
 .tricolore span:nth-child(3) { background: #b5532f; }
-.top-inner { max-width: var(--maxw); margin: 0 auto; padding: 10px 16px 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; }
+.top-inner { max-width: var(--maxw); margin: 0 auto; padding: 10px 16px 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
 .brand { display: flex; align-items: center; gap: 10px; padding-bottom: 8px; }
 .brand h1 { font-size: 1.15rem; color: var(--bleu); letter-spacing: .2px; }
 .brand .sub { margin: 0; font-size: .78rem; color: var(--ink-3); }

@@ -1,7 +1,10 @@
 /* Manual de uso (manual.html). Usa las variables y el tema de app.css. */
 body.manual { background: var(--bg); }
 body.manual .brand { text-decoration: none; color: inherit; display: flex; align-items: center; gap: 10px; }
-body.manual .top-inner { justify-content: space-between; padding-bottom: 10px; }
+body.manual .top-inner { justify-content: space-between; align-items: center; padding-bottom: 10px; }
+/* En la app, la marca y el ◐ llevan margen abajo para casar con las pestañas; aquí no hay pestañas */
+body.manual .brand { padding-bottom: 0; }
+body.manual .m-acciones .themebtn { margin-bottom: 0; }
 .m-acciones { gap: 8px; flex-wrap: wrap; align-items: center; }
 .m-acciones a.btn { text-decoration: none; }
 
@@ -74,3 +77,9 @@ body.manual .top-inner { justify-content: space-between; padding-bottom: 10px; }
   body.solo-chuleta .m-texto > section:not(.m-chuleta) { display: none !important; }
   body.solo-chuleta .m-chuleta { break-before: auto; border-width: 1.5px; font-size: 10.5pt; }
 }
+
+/* Las cinco pestañas */
+.m-pestanas { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 8px 0 12px; }
+.m-pestanas dt { font-weight: 700; color: var(--bleu); }
+.m-pestanas dd { margin: 0; }
+@media (max-width: 560px) { .m-pestanas { grid-template-columns: 1fr; } .m-pestanas dd { margin-bottom: 6px; } }

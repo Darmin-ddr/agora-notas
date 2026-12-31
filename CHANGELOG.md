@@ -5,27 +5,22 @@ Historial de cambios de Ágora · notas. La app muestra este mismo archivo en su
 <!-- Formato: cada versión empieza con «## X.Y.Z — AAAA-MM-DD» y sigue con una lista de «- ».
      Añade las versiones nuevas arriba y sube el mismo número en js/version.js. -->
 
-## 1.14.0 — 2026-12-31
+## 2.0.0 — 2026-12-31
 
-- **Ajustes reordenados** en cinco apartados: *Datos y copias* (copia de seguridad y Excel), *Curso* (su nombre, cerrarlo y los cursos cerrados), *Contraseña*, *Aplicación* (tema, instalar, guía, manual y versión) y **Zona de peligro**.
-- **Borrar todos los datos**, en la *Zona de peligro*: dice exactamente qué se borra, ofrece guardar antes una copia y, como al borrar un repositorio, el botón no se activa hasta que escribes el nombre del curso. Lo mismo al **borrar un curso cerrado** del archivo.
-- **Cerrar el curso** explica antes qué pasa: copia de seguridad, el curso al archivo en solo lectura y un curso nuevo.
-- El **selector de curso** de la cabecera se ve siempre, también antes de cerrar el primer curso («Cursos cerrados: todavía ninguno»), y se oculta con la app bloqueada.
-- **Datos de ejemplo**: solo se pueden cargar con la app vacía. Mientras los usas, un aviso fijo lo recuerda, con un botón para borrarlos y empezar con tus datos.
+Una interfaz nueva, ordenada según el trabajo de cada día: **Pruebas · Resultados · Grupos · Programación · Ajustes**. Tus datos y tus notas no cambian.
 
-## 1.13.0 — 2026-12-31
-
-- **Nuevas pestañas: Grupos y Programación.** *Ajustes* queda solo para la app (datos y copias, cerrar el curso, contraseña y apariencia).
-  - **Grupos**: los grupos y sus alumnos, con sus etiquetas.
-  - **Programación**: los criterios con tu redacción y sus porcentajes, y el cálculo de notas (redondeo, pesos de las evaluaciones, la final).
-- **Ordena materias y grupos a tu gusto** con las flechas de la lista de *Grupos* (aparecen al pasar el ratón). Ese orden se usa en Pruebas y en Resultados. Al actualizar, los grupos empiezan ordenados por nombre, como hasta ahora.
-
-## 1.12.0 — 2026-12-31
-
-- **Pruebas y Calificar, en una sola pestaña.** *Pruebas* muestra **tarjetas** con cada prueba: fecha, criterios, cuántos alumnos tienen ya nota, su peso y su peso real. Al abrir una hay dos apartados: **Calificar** (la tabla de notas) y **Preparar** (nombre, grupos, preguntas y criterios).
-- **Por materia o por grupo**: elige cómo ver las pruebas. Por grupo, cada prueba compartida lo indica («También en 1º Bach B»).
+- **Pruebas y Calificar, en una sola pestaña.** Cada prueba es una **tarjeta** con su fecha, sus criterios, cuántos alumnos tienen ya nota, su peso y su peso real. Al abrirla hay dos apartados: **Calificar** (la tabla de notas) y **Preparar** (nombre, grupos, preguntas y criterios).
+- **Por materia o por grupo**: elige cómo ver las pruebas. Las materias se ven como cajas con sus grupos dentro, y la evaluación filtra las tarjetas de debajo. Por grupo, las pruebas compartidas lo indican («También en 1º Bach B»).
 - **Nueva prueba** desde su propia tarjeta: se crea ya en el grupo (o la materia) y la evaluación que estás viendo.
-- **Resultados** usa el mismo selector de grupo y va a la par con Pruebas: el grupo y la evaluación se mantienen al cambiar de pestaña, y la app recuerda dónde estabas.
+- **Resultados** usa el mismo selector: el grupo y la evaluación se mantienen al cambiar de pestaña, y la app recuerda dónde estabas aunque cierres el navegador.
+- **Grupos**, pestaña propia: tus grupos y sus alumnos, con sus etiquetas. Con las flechas ▲▼ de la lista **ordenas materias y grupos** a tu gusto, y ese orden se usa en toda la app.
+- **Programación**, pestaña propia: los criterios con tu redacción y sus porcentajes, y el cálculo de notas (redondeo, pesos de las evaluaciones, la final).
+- **Ajustes**, solo para la app: *Datos y copias*, *Curso* (su nombre, cerrarlo y los cursos cerrados), *Contraseña*, *Aplicación* (tema, instalar, guía, manual y versión) y **Zona de peligro**.
+- **Borrar todos los datos** dice exactamente qué se borra, ofrece guardar antes una copia y, como al borrar un repositorio, el botón no se activa hasta que escribes el nombre del curso. Lo mismo para **borrar un curso cerrado** del archivo.
+- **Cerrar el curso** explica antes qué pasa: copia de seguridad, el curso al archivo en solo lectura y un curso nuevo.
+- El **selector de curso** de la cabecera se ve siempre, también antes de cerrar el primer curso, y se oculta con la app bloqueada.
+- **Datos de ejemplo**: solo se pueden cargar con la app vacía. Mientras los usas, un aviso fijo lo recuerda, con un botón para borrarlos y empezar con tus datos.
+- El **manual** y su chuleta, al día con la nueva interfaz, con capturas nuevas.
 
 ## 1.11.0 — 2026-12-31
 
