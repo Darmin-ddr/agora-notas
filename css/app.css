@@ -550,8 +550,8 @@ table.ptabla td.c-acc { text-align: right; width: 1%; }
 
 /* ---------- Cerrar el curso y cursos cerrados (1.9.0) ---------- */
 #app [hidden], #modal [hidden], #popover [hidden] { display: none !important; }
-.cursopick select { height: var(--ctl-sm); font-size: .85rem; font-weight: 600; max-width: 220px; }
-body.archivo .cursopick select { border-color: var(--ambre); background: var(--ambre-soft); }
+.cursopick select { height: var(--ctl-sm); line-height: calc(var(--ctl-sm) - 2px); font-size: .85rem; font-weight: 600; max-width: 220px; }
+body.archivo .cursopick select { border-color: var(--ambre); background-color: var(--ambre-soft); }
 .archbanner { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 10px 14px; margin-bottom: 14px; border-radius: 10px;
   background: var(--ambre-soft); border: 1px solid color-mix(in srgb, var(--ambre) 45%, transparent); color: var(--ink); }
 .archbanner.edit { background: var(--rouge-soft); border-color: color-mix(in srgb, var(--rouge) 45%, transparent); }
