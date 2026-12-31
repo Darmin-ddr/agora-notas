@@ -5,6 +5,13 @@ Historial de cambios de Ágora · notas. La app muestra este mismo archivo en su
 <!-- Formato: cada versión empieza con «## X.Y.Z — AAAA-MM-DD» y sigue con una lista de «- ».
      Añade las versiones nuevas arriba y sube el mismo número en js/version.js. -->
 
+## 1.13.0 — 2026-12-31
+
+- **Nuevas pestañas: Grupos y Programación.** *Ajustes* queda solo para la app (datos y copias, cerrar el curso, contraseña y apariencia).
+  - **Grupos**: los grupos y sus alumnos, con sus etiquetas.
+  - **Programación**: los criterios con tu redacción y sus porcentajes, y el cálculo de notas (redondeo, pesos de las evaluaciones, la final).
+- **Ordena materias y grupos a tu gusto** con las flechas de la lista de *Grupos* (aparecen al pasar el ratón). Ese orden se usa en Pruebas y en Resultados. Al actualizar, los grupos empiezan ordenados por nombre, como hasta ahora.
+
 ## 1.12.0 — 2026-12-31
 
 - **Pruebas y Calificar, en una sola pestaña.** *Pruebas* muestra **tarjetas** con cada prueba: fecha, criterios, cuántos alumnos tienen ya nota, su peso y su peso real. Al abrir una hay dos apartados: **Calificar** (la tabla de notas) y **Preparar** (nombre, grupos, preguntas y criterios).

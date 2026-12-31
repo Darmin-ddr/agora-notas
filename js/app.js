@@ -71,7 +71,7 @@
     return {
       version: 2,
       curso: '',
-      settings: { finalMode: 'media', evalWeights: { 1: 1, 2: 1, 3: 1 }, redondeo: redondeoInicial('redondear'), arrastre: 'exacta', autolock: 15 },
+      settings: { finalMode: 'media', evalWeights: { 1: 1, 2: 1, 3: 1 }, redondeo: redondeoInicial('redondear'), arrastre: 'exacta', autolock: 15, ordenGrupos: true },
       marcos: marcosOficiales(),
       grupos: [],
       pruebas: [],
@@ -155,6 +155,11 @@
       });
     });
     s.grupos.forEach((g) => { g.alumnos = g.alumnos || []; if (!s.marcos.some((m) => m.id === g.marcoId)) g.marcoId = guessMarco(g.nombre, s.marcos); });
+    // 1.13.0: el orden de los grupos es el del profesor (S.grupos). La primera vez, el de antes: por nombre
+    if (!s.settings.ordenGrupos) {
+      s.grupos.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { numeric: true }));
+      s.settings.ordenGrupos = true;
+    }
     // Etiquetas: la primera vez (1.11.0), las observaciones cortas pasan a ser etiquetas
     const nuevas = !s.etiquetas || typeof s.etiquetas !== 'object' || Array.isArray(s.etiquetas);
     const colores = nuevas ? {} : s.etiquetas;
@@ -273,7 +278,8 @@
     resGrupoId: NAV.grupo || null,
     resEval: EVALS.includes(NAV.res) || NAV.res === 'F' ? NAV.res : 1,
     cfgMarcoId: null,
-    cfgTab: localStorage.getItem(KEY + ':cfgTab') || 'grupos',
+    cfgTab: localStorage.getItem(KEY + ':cfgTab') || 'datos',
+    progTab: localStorage.getItem(KEY + ':progTab') || 'criterios',
     cfgGrupoId: null
   };
 
@@ -380,7 +386,7 @@
   // (el peso real de cada prueba se calcula para cada conjunto).
   function conjuntosPruebas(m, ev) {
     const out = {};
-    S.grupos.filter((g) => marcoDeGrupo(g) === m).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { numeric: true })).forEach((g) => {
+    S.grupos.filter((g) => marcoDeGrupo(g) === m).forEach((g) => {
       const ps = pruebasDe(g.id, ev).sort((a, b) => (a.fecha || '').localeCompare(b.fecha || ''));
       if (!ps.length) return;
       const k = ps.map((p) => p.id).join('|');
@@ -708,9 +714,9 @@
     if (!S) return renderLock();
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === ui.tab));
     const app = $('#app');
-    if (!['pruebas', 'resultados', 'config'].includes(ui.tab)) ui.tab = 'pruebas'; // «Calificar» ya no es una pestaña (1.12.0)
+    if (!['pruebas', 'resultados', 'grupos', 'programacion', 'config'].includes(ui.tab)) ui.tab = 'pruebas'; // «Calificar» ya no es una pestaña (1.12.0)
     recordarNav();
-    const views = { pruebas: viewPruebas, resultados: viewResultados, config: viewConfig };
+    const views = { pruebas: viewPruebas, resultados: viewResultados, grupos: viewGrupos, programacion: viewProgramacion, config: viewConfig };
     app.innerHTML = bannerArchivo() + (views[ui.tab] || viewPruebas)();
     document.body.classList.toggle('archivo', !!ARCH);
     aplicarSoloLectura(app);
@@ -772,9 +778,9 @@
     return p ? vistaPrueba(p) : listaPruebas();
   }
 
-  // Grupos en el orden de la app: por materia y, dentro, por nombre
+  // Grupos en el orden del profesor: por materia (orden de S.marcos) y, dentro, el de S.grupos
   function gruposOrdenados() {
-    return S.marcos.flatMap((m) => S.grupos.filter((g) => marcoDeGrupo(g) === m).sort((x, y) => x.nombre.localeCompare(y.nombre, 'es', { numeric: true })));
+    return S.marcos.flatMap((m) => S.grupos.filter((g) => marcoDeGrupo(g) === m));
   }
   // El grupo de trabajo (compartido por Pruebas, Calificar y Resultados)
   function grupoActual() {
@@ -840,7 +846,7 @@
       ${!ps.length ? `<p class="muted small" style="margin:4px 0 10px">Todavía no hay pruebas de ${donde} en la ${EVAL_NAME[ev]}.</p>` : ''}
       ${cuerpo}
       ${avisoSin}
-      ${marco && ps.length ? `<p class="small muted" style="margin-top:12px"><b>Peso real</b>: cuánto cuenta cada prueba en la nota de la evaluación. No se escribe: sale de los criterios que evalúa y de su porcentaje en la evaluación. Si una prueba pesa más o menos de lo que querías, cambia su <b>peso</b> (frente a las demás pruebas de los mismos criterios) o el porcentaje de sus criterios en <button class="linkbtn" data-act="goPct" data-m="${esc(marco.id)}">Ajustes → Criterios</button>. La cuenta supone que el alumno tiene nota en todas.</p>` : ''}
+      ${marco && ps.length ? `<p class="small muted" style="margin-top:12px"><b>Peso real</b>: cuánto cuenta cada prueba en la nota de la evaluación. No se escribe: sale de los criterios que evalúa y de su porcentaje en la evaluación. Si una prueba pesa más o menos de lo que querías, cambia su <b>peso</b> (frente a las demás pruebas de los mismos criterios) o el porcentaje de sus criterios en <button class="linkbtn" data-act="goPct" data-m="${esc(marco.id)}">Programación → Criterios</button>. La cuenta supone que el alumno tiene nota en todas.</p>` : ''}
     </div>`;
   }
 
@@ -887,7 +893,7 @@
     // Si ninguna otra prueba evalúa sus criterios, su peso no compite con nada: no cambia el peso real
     const sola = conj.every((c) => pruebaCrits(p).every((code) => c.pruebas.filter((x) => pruebaCrits(x).includes(code)).length === 1));
     return `<p class="small" style="margin:0">Peso real en la nota de la ${EVAL_NAME[ev]}: ${partes.join(' · ')} <button class="linkbtn" data-act="volverPruebas">ver todas las pruebas</button></p>
-      ${sola ? `<p class="small muted" style="margin:0">Es la única prueba que evalúa sus criterios, así que su <b>peso</b> no cambia nada. Para que cuente más o menos, cambia el porcentaje de sus criterios en <button class="linkbtn" data-act="goPct" data-m="${esc(marco.id)}">Ajustes → Criterios</button>.</p>` : ''}`;
+      ${sola ? `<p class="small muted" style="margin:0">Es la única prueba que evalúa sus criterios, así que su <b>peso</b> no cambia nada. Para que cuente más o menos, cambia el porcentaje de sus criterios en <button class="linkbtn" data-act="goPct" data-m="${esc(marco.id)}">Programación → Criterios</button>.</p>` : ''}`;
   }
 
   // Desplegable de grupos (agrupados por materia si hay varias)
@@ -896,7 +902,6 @@
     grupos.forEach((g) => { const m = marcoDeGrupo(g); (porMarco[m.id] = porMarco[m.id] || { m, gs: [] }).gs.push(g); });
     const orden = (m) => S.marcos.indexOf(m);
     const blocks = Object.values(porMarco).sort((a, b) => orden(a.m) - orden(b.m));
-    blocks.forEach((b) => b.gs.sort((x, y) => x.nombre.localeCompare(y.nombre, 'es', { numeric: true })));
     grupos = blocks.flatMap((b) => b.gs);
     const opt = (g) => `<option value="${g.id}" ${g.id === selId ? 'selected' : ''}>${esc(g.nombre)} (${g.alumnos.length})</option>`;
     const inner = blocks.length > 1
@@ -977,7 +982,7 @@
           // Grupos clasificados por los criterios que les aplican. Con una materia elegida, los de
           // otros criterios quedan en gris (visibles, para detectar grupos mal configurados).
           const bloques = S.marcos.map((m) => ({
-            m, gs: S.grupos.filter((g) => marcoDeGrupo(g).id === m.id).sort((x, y) => x.nombre.localeCompare(y.nombre, 'es', { numeric: true }))
+            m, gs: S.grupos.filter((g) => marcoDeGrupo(g).id === m.id)
           })).filter((b) => b.gs.length);
           return `<div class="gchecks">${bloques.map((b) => {
             const otro = marco && b.m.id !== marco.id;
@@ -1104,7 +1109,7 @@
 
     let body;
     if (!g) body = `<div class="empty">Esta prueba no tiene ningún grupo asignado. <button class="btn sm primary" data-act="goPrueba" data-id="${p.id}">Prepararla</button></div>`;
-    else if (!g.alumnos.length) body = `<div class="empty">El grupo ${esc(g.nombre)} no tiene alumnos. <button class="btn sm" data-act="go" data-tab="config">Añadir alumnos</button></div>`;
+    else if (!g.alumnos.length) body = `<div class="empty">El grupo ${esc(g.nombre)} no tiene alumnos. <button class="btn sm" data-act="go" data-tab="grupos">Añadir alumnos</button></div>`;
     else if (!p.preguntas.length) body = `<div class="empty">La prueba no tiene preguntas. <button class="btn sm primary" data-act="goPrueba" data-id="${p.id}">Prepararla</button></div>`;
     else if (!pruebaCrits(p).length) body = `<div class="empty">La prueba no evalúa ningún criterio: sus notas no contarían. Marca al menos un criterio en sus preguntas para poder calificarla. <button class="btn sm primary" data-act="goPrueba" data-id="${p.id}">Prepararla</button></div>`;
     else body = gridCalificar(p, g);
@@ -1383,25 +1388,38 @@
   /* =========================================================
    * Vista: Ajustes
    * ========================================================= */
-  const CFG_TABS = [
-    ['grupos', 'Grupos y alumnos'],
+  /* Pestañas de la cabecera desde 1.13.0: Grupos (grupos y alumnos), Programación (criterios,
+   * porcentajes y cálculo de notas) y Ajustes (datos y copias, contraseña, apariencia). */
+  const PROG_TABS = [
     ['criterios', 'Criterios'],
-    ['calculo', 'Cálculo de notas'],
+    ['calculo', 'Cálculo de notas']
+  ];
+  const CFG_TABS = [
     ['datos', 'Datos y copias'],
     ['seguridad', 'Contraseña'],
     ['apariencia', 'Apariencia']
   ];
+  // En qué pestaña está cada sección (para los enlaces del tipo goCfg)
+  const PESTANA_DE = { grupos: 'grupos', criterios: 'programacion', calculo: 'programacion', datos: 'config', seguridad: 'config', apariencia: 'config' };
+  const subtabs = (tabs, sel, label) => `<nav class="subtabs" aria-label="${label}">${tabs.map(([k, t]) =>
+    `<button class="${k === sel ? 'on' : ''}" data-act="cfgTab" data-t="${k}">${t}</button>`).join('')}</nav>`;
+
+  function viewGrupos() { return cfgGrupos(); }
+
+  function viewProgramacion() {
+    if (!PROG_TABS.some(([k]) => k === ui.progTab)) ui.progTab = 'criterios';
+    const views = { criterios: cfgCriterios, calculo: cfgCalculo };
+    return subtabs(PROG_TABS, ui.progTab, 'Secciones de la programación') + views[ui.progTab]();
+  }
 
   function viewConfig() {
-    if (!CFG_TABS.some(([k]) => k === ui.cfgTab)) ui.cfgTab = 'grupos';
-    const views = { grupos: cfgGrupos, criterios: cfgCriterios, calculo: cfgCalculo, datos: cfgDatos, seguridad: cfgSeguridad, apariencia: cfgApariencia };
+    if (!CFG_TABS.some(([k]) => k === ui.cfgTab)) ui.cfgTab = 'datos';
+    const views = { datos: cfgDatos, seguridad: cfgSeguridad, apariencia: cfgApariencia };
     if (ARCH) {
       views.datos = cfgDatosArchivo;
       views.seguridad = () => '<div class="card narrow"><p class="small">La contraseña protege todos los cursos a la vez. Para cambiarla, <button class="linkbtn" data-act="volverActual">vuelve al curso actual</button>.</p></div>';
     }
-    return `<nav class="subtabs" aria-label="Secciones de ajustes">${CFG_TABS.map(([k, t]) =>
-      `<button class="${k === ui.cfgTab ? 'on' : ''}" data-act="cfgTab" data-t="${k}">${t}</button>`).join('')}</nav>
-      ${views[ui.cfgTab]()}`;
+    return subtabs(CFG_TABS, ui.cfgTab, 'Secciones de ajustes') + views[ui.cfgTab]();
   }
 
   // ---- Grupos y alumnos: lista a la izquierda, detalle a la derecha ----
@@ -1414,14 +1432,20 @@
     if (!grupoById(ui.cfgGrupoId)) ui.cfgGrupoId = S.grupos[0].id;
     const g = grupoById(ui.cfgGrupoId);
 
-    // Lista agrupada por materia y ordenada por nombre
+    // Lista agrupada por materia, en el orden del profesor (se cambia con las flechas)
     const bloques = S.marcos.map((m) => ({
-      m, gs: S.grupos.filter((x) => marcoDeGrupo(x).id === m.id).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { numeric: true }))
+      m, gs: S.grupos.filter((x) => marcoDeGrupo(x).id === m.id)
     })).filter((b) => b.gs.length);
-    const lista = bloques.map((b) => `<h4>${esc(marcoCorto(b.m) || b.m.nombre)}</h4>` + b.gs.map((x) => `
-      <button class="item compact ${x.id === g.id ? 'active' : ''}" data-act="cfgGrupo" data-id="${x.id}">
-        <b>${esc(x.nombre)}</b><span>${x.alumnos.length}</span>
-      </button>`).join('')).join('');
+    const ro = soloLectura();
+    const flechas = (act, id, i, n, que) => ro || n < 2 ? '' : `<span class="ord">
+        <button class="ord-b" data-act="${act}" data-id="${esc(id)}" data-d="-1" ${i === 0 ? 'disabled' : ''} title="Subir ${esc(que)}" aria-label="Subir ${esc(que)}">▲</button><button class="ord-b" data-act="${act}" data-id="${esc(id)}" data-d="1" ${i === n - 1 ? 'disabled' : ''} title="Bajar ${esc(que)}" aria-label="Bajar ${esc(que)}">▼</button></span>`;
+    const lista = bloques.map((b, bi) => `<div class="plist-m"><h4>${esc(marcoCorto(b.m) || b.m.nombre)}</h4>${flechas('ordMarco', b.m.id, bi, bloques.length, marcoCorto(b.m) || b.m.nombre)}</div>` + b.gs.map((x, i) => `
+      <div class="plist-g">
+        <button class="item compact ${x.id === g.id ? 'active' : ''}" data-act="cfgGrupo" data-id="${x.id}">
+          <b>${esc(x.nombre)}</b><span>${x.alumnos.length}</span>
+        </button>${flechas('ordGrupo', x.id, i, b.gs.length, x.nombre)}
+      </div>`).join('')).join('')
+      + (bloques.length > 1 || S.grupos.length > 1 ? '<p class="small muted plist-nota">Con las flechas ordenas materias y grupos: ese orden se usa en Pruebas y en Resultados.</p>' : '');
 
     const detalle = `<div class="card stack">
         <div class="row between">
@@ -1576,7 +1600,7 @@
         <h3 style="color:var(--ink)">Cómo se calcula</h3>
         <p><b>Criterio en una prueba:</b> puntos obtenidos en las preguntas de ese criterio ÷ sus puntos máximos × 10. Con nota global, la nota de la prueba pasada a /10.</p>
         <p><b>Criterio en una evaluación:</b> media de sus notas en las pruebas de la evaluación (ponderada por el peso de cada prueba).</p>
-        <p><b>Nota de la evaluación:</b> media de los criterios evaluados. Todos cuentan igual, salvo que en esa evaluación escribas el porcentaje de cada uno (por materia, en <button class="linkbtn" data-act="cfgTab" data-t="criterios">Ajustes → Criterios</button>); entonces tienen que sumar 100 %, y si no, la evaluación no se calcula.</p>
+        <p><b>Nota de la evaluación:</b> media de los criterios evaluados. Todos cuentan igual, salvo que en esa evaluación escribas el porcentaje de cada uno (por materia, en <button class="linkbtn" data-act="cfgTab" data-t="criterios">Programación → Criterios</button>); entonces tienen que sumar 100 %, y si no, la evaluación no se calcula.</p>
         <p><b>Peso real de una prueba:</b> no se escribe; sale de los criterios que evalúa y de los pesos. Se ve en la tabla de <button class="linkbtn" data-act="go" data-tab="pruebas">Pruebas</button>.</p>
         <p><b>Pruebas sin criterios:</b> no se pueden calificar, y si ya tienen notas, la evaluación no se calcula hasta que se les marque al menos uno.</p>
         <p><b>Nota final:</b> media ponderada de las evaluaciones (con su nota exacta o la del boletín, según lo elegido arriba) o, en evaluación continua, media de los criterios con todas las pruebas del curso.</p>
@@ -1768,7 +1792,35 @@
     if (ARCH) return 'cerrar-curso';
     if (ui.tab === 'pruebas') return ui.pruebaId ? (ui.pSub === 'preparar' ? 'pruebas' : 'calificar') : 'peso-real';
     if (ui.tab === 'resultados') return 'resultados';
-    return { grupos: 'grupos', criterios: 'porcentajes', calculo: 'final', datos: 'copias', seguridad: 'contrasena', apariencia: 'que-es' }[ui.cfgTab] || 'empezar';
+    if (ui.tab === 'grupos') return 'grupos';
+    if (ui.tab === 'programacion') return ui.progTab === 'calculo' ? 'final' : 'porcentajes';
+    return { datos: 'copias', seguridad: 'contrasena', apariencia: 'que-es' }[ui.cfgTab] || 'empezar';
+  }
+
+  // Recordar la sección elegida dentro de Programación o de Ajustes
+  function ponerSeccion(t) {
+    if (PESTANA_DE[t] === 'programacion') { ui.progTab = t; localStorage.setItem(KEY + ':progTab', t); }
+    else if (PESTANA_DE[t] === 'config') { ui.cfgTab = t; localStorage.setItem(KEY + ':cfgTab', t); }
+  }
+
+  // Mover una materia (entre las que tienen grupos) o un grupo (dentro de su materia)
+  function moverMarco(id, d) {
+    const usados = S.marcos.filter((m) => S.grupos.some((g) => marcoDeGrupo(g) === m));
+    const i = usados.findIndex((m) => m.id === id), j = i + d;
+    if (i < 0 || j < 0 || j >= usados.length) return;
+    const a = S.marcos.indexOf(usados[i]), b = S.marcos.indexOf(usados[j]);
+    [S.marcos[a], S.marcos[b]] = [S.marcos[b], S.marcos[a]];
+    save(); render();
+  }
+  function moverGrupo(id, d) {
+    const g = grupoById(id);
+    const hermanos = S.grupos.filter((x) => marcoDeGrupo(x) === marcoDeGrupo(g));
+    const i = hermanos.indexOf(g), j = i + d;
+    if (j < 0 || j >= hermanos.length) return;
+    const a = S.grupos.indexOf(g), b = S.grupos.indexOf(hermanos[j]);
+    [S.grupos[a], S.grupos[b]] = [S.grupos[b], S.grupos[a]];
+    save(); render();
+    document.querySelector(`[data-act="ordGrupo"][data-id="${id}"][data-d="${d}"]:not(:disabled)`)?.focus();
   }
 
   const actions = {
@@ -1786,7 +1838,9 @@
     exportarCurso: (d) => exportarCurso(d.id),
     borrarCurso: (d) => borrarCurso(d.id),
     go: (d) => go(d.tab),
-    goCfg: (d) => { ui.cfgTab = d.t; localStorage.setItem(KEY + ':cfgTab', d.t); go('config'); },
+    goCfg: (d) => { ponerSeccion(d.t); go(PESTANA_DE[d.t] || 'config'); },
+    ordMarco: (d) => moverMarco(d.id, Number(d.d)),
+    ordGrupo: (d) => moverGrupo(d.id, Number(d.d)),
     demo: () => {
       const R = raiz();
       if ((R.pruebas.length || R.grupos.length || (R.archivo || []).length) && !confirm(`Esto sustituye TODOS los datos actuales${(R.archivo || []).length ? ', también los cursos cerrados,' : ''} por datos de ejemplo. ¿Seguro?`)) return;
@@ -1952,7 +2006,7 @@
       const nombre = prompt('Nombre del grupo:', `4º ${'ABCDEFGH'[S.grupos.length] || ''}`);
       if (!nombre) return;
       const g = { id: uid(), nombre: nombre.trim(), alumnos: [], marcoId: guessMarco(nombre) };
-      S.grupos.push(g); ui.cfgGrupoId = g.id; ui.cfgTab = 'grupos'; save(); render();
+      S.grupos.push(g); ui.cfgGrupoId = g.id; save(); render();
     },
     delGrupo: (d) => {
       const g = grupoById(d.id);
@@ -2005,7 +2059,7 @@
       save(); render(); toast('Todos los criterios cuentan igual');
     },
     pctPropC: (d) => reparteCrits(d, (codes, pc) => repartoProporcional(codes.map((c) => pc[c]))),
-    cfgTab: (d) => { ui.cfgTab = d.t; localStorage.setItem(KEY + ':cfgTab', d.t); render(); window.scrollTo(0, 0); },
+    cfgTab: (d) => { ponerSeccion(d.t); const t = PESTANA_DE[d.t] || 'config'; if (t !== ui.tab) return go(t); render(); window.scrollTo(0, 0); },
     cfgGrupo: (d) => {
       ui.cfgGrupoId = d.id; render();
       // En pantallas estrechas el detalle queda debajo de la lista: llevarlo a la vista
@@ -2474,7 +2528,7 @@
     S = Object.assign({ version: 2, archivo: RAIZ.archivo, lastBackup: RAIZ.lastBackup, updated: RAIZ.updated }, e.datos);
     ARCH = { id, editable: false };
     reiniciarVista();
-    go(ui.tab === 'config' ? 'resultados' : ui.tab);
+    go(ui.tab === 'config' && ui.cfgTab !== 'datos' ? 'resultados' : ui.tab);
     toast(`Consultando «${e.nombre}» (curso cerrado)`);
   }
   function volverActual() {
@@ -2567,8 +2621,7 @@
     S = migrate(n);
     save();
     reiniciarVista();
-    go(modo === 'estructura' ? 'config' : 'pruebas');
-    if (modo === 'estructura') { ui.cfgTab = 'grupos'; render(); }
+    go(modo === 'estructura' ? 'grupos' : 'pruebas');
     toast(`«${nombre}» está en el archivo. Empieza «${nuevo}»${modo === 'estructura' ? ': importa los alumnos de cada grupo' : ''}.`);
   }
 
@@ -2769,7 +2822,7 @@
         ['· Una fila por alumno. Columna A: grupo (p. ej. 1º Bach A, 2º Bach Psicología, 3º ESO B). Columna B: nombre (p. ej. García López, Ana).'],
         ['· Puedes copiar y pegar las listas desde SIGAD o desde otro Excel.'],
         ['· La materia se deduce del nombre del grupo: 1º Bach → Filosofía; 2º Bach → Historia de la Filosofía; 3º ESO → Valores Cívicos y Éticos.'],
-        ['· Para Psicología, pon «Psicología» en el nombre del grupo (p. ej. 2º Bach Psicología). Siempre se puede cambiar después en Ajustes → Grupos.'],
+        ['· Para Psicología, pon «Psicología» en el nombre del grupo (p. ej. 2º Bach Psicología). Siempre se puede cambiar después en la pestaña Grupos.'],
         ['· Si un grupo no existe en la app, se creará automáticamente.'],
         ['· Los alumnos que ya estén en su grupo con el mismo nombre no se duplican.'],
         ['· No cambies el nombre de las columnas de la hoja «Alumnos».']

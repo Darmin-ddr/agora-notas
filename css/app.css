@@ -667,3 +667,15 @@ table.grid td.name .nm { overflow: hidden; text-overflow: ellipsis; white-space:
 .phead-t h2 { margin: 0 0 2px; }
 .phead-acc { gap: 6px; }
 @media (max-width: 560px) { .pcards { grid-template-columns: 1fr; } .phead-sub { width: 100%; } .phead-sub button { flex: 1; } }
+
+/* ---------- Grupos: ordenar materias y grupos con flechas (1.13.0) ---------- */
+.plist-m, .plist-g { display: flex; align-items: center; gap: 4px; }
+.plist-m h4 { flex: 1; }
+.plist-g .item { flex: 1; min-width: 0; }
+.ord { display: inline-flex; flex-direction: column; opacity: 0; transition: opacity .12s; }
+.plist-m:hover .ord, .plist-g:hover .ord, .ord:focus-within { opacity: 1; }
+@media (hover: none) { .ord { opacity: .6; } }
+.ord-b { width: 22px; height: 15px; padding: 0; border: 0; background: none; color: var(--ink-3); font-size: 9px; line-height: 1; cursor: pointer; border-radius: 4px; }
+.ord-b:hover:not(:disabled) { color: var(--bleu); background: var(--bleu-soft); }
+.ord-b:disabled { opacity: .3; cursor: default; }
+.plist-nota { padding: 10px 8px 2px; margin: 0; }
