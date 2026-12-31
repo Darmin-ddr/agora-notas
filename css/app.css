@@ -295,7 +295,7 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
 .plist button.item.compact b { display: inline; }
 .plist button.item.compact span { font-size: .78rem; color: var(--ink-3); background: var(--chip-grey); border-radius: 999px; padding: 1px 8px; }
 @media (min-width: 861px) {
-  .plist { position: sticky; top: 120px; max-height: calc(100vh - 140px); overflow: auto; }
+  .plist { position: sticky; top: calc(var(--top-h, 64px) + 16px); max-height: calc(100vh - var(--top-h, 64px) - 32px); overflow: auto; }
 }
 @media (max-width: 560px) {
   .subtabs { flex-wrap: wrap; overflow: visible; }
@@ -679,3 +679,4 @@ table.grid td.name .nm { overflow: hidden; text-overflow: ellipsis; white-space:
 .ord-b:hover:not(:disabled) { color: var(--bleu); background: var(--bleu-soft); }
 .ord-b:disabled { opacity: .3; cursor: default; }
 .plist-nota { padding: 10px 8px 2px; margin: 0; }
+.ord.vacio { width: 22px; }

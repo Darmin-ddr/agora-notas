@@ -1437,7 +1437,8 @@
       m, gs: S.grupos.filter((x) => marcoDeGrupo(x).id === m.id)
     })).filter((b) => b.gs.length);
     const ro = soloLectura();
-    const flechas = (act, id, i, n, que) => ro || n < 2 ? '' : `<span class="ord">
+    const conOrden = !ro && (bloques.length > 1 || bloques.some((x) => x.gs.length > 1));
+    const flechas = (act, id, i, n, que) => !conOrden ? '' : n < 2 ? '<span class="ord vacio" aria-hidden="true"></span>' : `<span class="ord">
         <button class="ord-b" data-act="${act}" data-id="${esc(id)}" data-d="-1" ${i === 0 ? 'disabled' : ''} title="Subir ${esc(que)}" aria-label="Subir ${esc(que)}">▲</button><button class="ord-b" data-act="${act}" data-id="${esc(id)}" data-d="1" ${i === n - 1 ? 'disabled' : ''} title="Bajar ${esc(que)}" aria-label="Bajar ${esc(que)}">▼</button></span>`;
     const lista = bloques.map((b, bi) => `<div class="plist-m"><h4>${esc(marcoCorto(b.m) || b.m.nombre)}</h4>${flechas('ordMarco', b.m.id, bi, bloques.length, marcoCorto(b.m) || b.m.nombre)}</div>` + b.gs.map((x, i) => `
       <div class="plist-g">
@@ -3438,6 +3439,11 @@
   });
   document.addEventListener('tema-cambiado', () => { if (ui.tab === 'config') render(); });
   window.addEventListener('resize', positionPopover);
+  // Alto real de la cabecera (cambia con el ancho): para lo que se queda fijo debajo al hacer scroll
+  const medirCabecera = () => { const t = $('.top'); if (t) document.documentElement.style.setProperty('--top-h', t.offsetHeight + 'px'); };
+  if (window.ResizeObserver && $('.top')) new ResizeObserver(medirCabecera).observe($('.top'));
+  else window.addEventListener('resize', medirCabecera);
+  medirCabecera();
   document.addEventListener('instalar-cambio', () => { updateInstallBtn(); if (ui.tab === 'config' && ui.cfgTab === 'datos') render(); });
   window.addEventListener('load', updateInstallBtn); // pwa.js se carga después de app.js
   window.addEventListener('scroll', () => { if (popAnchor && !$('#popover').classList.contains('sheet')) closePopover(); }, { passive: true });
