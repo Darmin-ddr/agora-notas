@@ -55,7 +55,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .brand .sub { margin: 0; font-size: .78rem; color: var(--ink-3); }
 .brand .sub.warn { color: var(--ambre); font-weight: 600; }
 .tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
-.tabs button { border: 0; background: none; padding: 10px 14px 12px; cursor: pointer; color: var(--ink-2); font-weight: 600; border-bottom: 3px solid transparent; white-space: nowrap; }
+.tabs button { border: 0; background: none; padding: 10px 12px 12px; cursor: pointer; color: var(--ink-2); font-weight: 600; border-bottom: 3px solid transparent; white-space: nowrap; }
 .tabs button:hover { color: var(--bleu); }
 .tabs button.active { color: var(--bleu); border-bottom-color: var(--bleu); }
 
@@ -550,7 +550,7 @@ table.ptabla td.c-acc { text-align: right; width: 1%; }
 
 /* ---------- Cerrar el curso y cursos cerrados (1.9.0) ---------- */
 #app [hidden], #modal [hidden], #popover [hidden] { display: none !important; }
-.cursopick select { height: var(--ctl-sm); line-height: calc(var(--ctl-sm) - 2px); font-size: .85rem; font-weight: 600; max-width: 220px; }
+.cursopick select { height: var(--ctl-sm); line-height: calc(var(--ctl-sm) - 2px); font-size: .85rem; font-weight: 600; max-width: 190px; }
 body.archivo .cursopick select { border-color: var(--ambre); background-color: var(--ambre-soft); }
 .archbanner { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 10px 14px; margin-bottom: 14px; border-radius: 10px;
   background: var(--ambre-soft); border: 1px solid color-mix(in srgb, var(--ambre) 45%, transparent); color: var(--ink); }
