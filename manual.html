@@ -362,6 +362,39 @@
     }
     window.addEventListener('hashchange', abrirAncla);
     abrirAncla();
+    // Alto real de la cabecera fija: para que el índice y los títulos no queden debajo
+    const cab = document.querySelector('.top');
+    const medir = () => document.documentElement.style.setProperty('--top-h', (cab ? cab.offsetHeight : 0) + 'px');
+    if (cab && window.ResizeObserver) new ResizeObserver(medir).observe(cab);
+    medir();
+    // Marcar en el índice la sección que se está leyendo
+    const enlaces = [...document.querySelectorAll('.m-indice a[href^="#"]')];
+    const destinos = enlaces.map((a) => document.getElementById(a.getAttribute('href').slice(1))).filter(Boolean);
+    // Si el índice tiene su propio scroll, que el enlace marcado quede a la vista (sin mover la página)
+    const indice = document.querySelector('.m-indice');
+    function mantenerVisible(a) {
+      if (!indice || indice.scrollHeight <= indice.clientHeight) return;
+      const r = a.getBoundingClientRect(), c = indice.getBoundingClientRect();
+      if (r.top < c.top + 30) indice.scrollTop -= c.top + 30 - r.top;
+      else if (r.bottom > c.bottom - 10) indice.scrollTop += r.bottom - (c.bottom - 10);
+    }
+    function marcar() {
+      const lim = (cab ? cab.offsetHeight : 0) + 40;
+      let actual = destinos[0];
+      destinos.forEach((el) => { if (el.getBoundingClientRect().top <= lim) actual = el; });
+      // Al final de la página, el último apartado
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) actual = destinos[destinos.length - 1];
+      enlaces.forEach((a) => {
+        const on = actual && a.getAttribute('href') === '#' + actual.id;
+        if (on === a.classList.contains('on')) return;
+        a.classList.toggle('on', on);
+        if (on) { a.setAttribute('aria-current', 'location'); mantenerVisible(a); } else a.removeAttribute('aria-current');
+      });
+    }
+    let pendiente = false;
+    window.addEventListener('scroll', () => { if (!pendiente) { pendiente = true; requestAnimationFrame(() => { pendiente = false; marcar(); }); } }, { passive: true });
+    window.addEventListener('resize', marcar);
+    marcar();
   </script>
 </body>
 </html>
