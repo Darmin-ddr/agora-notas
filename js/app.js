@@ -259,19 +259,30 @@
     S = RAIZ; RAIZ = null; ARCH = null;
   }
 
+  // Dónde estaba el profesor (vista, grupo, materia y evaluación): se recuerda en este dispositivo
+  const NAV = (() => { try { return JSON.parse(localStorage.getItem(KEY + ':nav')) || {}; } catch (e) { return {}; } })();
   const ui = {
     tab: localStorage.getItem(KEY + ':tab') || 'pruebas',
+    pVista: NAV.vista === 'grupo' ? 'grupo' : 'materia',
+    pSub: 'calificar',
     pruebaId: null,
-    pruebasMarcoId: null,
-    pruebasEval: 1,
+    pruebasMarcoId: NAV.marco || null,
+    pruebasEval: EVALS.includes(NAV.ev) ? NAV.ev : 1,
     calPruebaId: null,
     calGrupoId: null,
-    resGrupoId: null,
-    resEval: 1,
+    resGrupoId: NAV.grupo || null,
+    resEval: EVALS.includes(NAV.res) || NAV.res === 'F' ? NAV.res : 1,
     cfgMarcoId: null,
     cfgTab: localStorage.getItem(KEY + ':cfgTab') || 'grupos',
     cfgGrupoId: null
   };
+
+  function recordarNav() {
+    if (ARCH) return; // en un curso cerrado no se guarda: sus grupos son otros
+    const n = { vista: ui.pVista, grupo: ui.resGrupoId, marco: ui.pruebasMarcoId, ev: ui.pruebasEval, res: ui.resEval };
+    const j = JSON.stringify(n);
+    if (j !== recordarNav.ult) { recordarNav.ult = j; localStorage.setItem(KEY + ':nav', j); }
+  }
 
   /* =========================================================
    * Utilidades
@@ -697,7 +708,9 @@
     if (!S) return renderLock();
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === ui.tab));
     const app = $('#app');
-    const views = { pruebas: viewPruebas, calificar: viewCalificar, resultados: viewResultados, config: viewConfig };
+    if (!['pruebas', 'resultados', 'config'].includes(ui.tab)) ui.tab = 'pruebas'; // «Calificar» ya no es una pestaña (1.12.0)
+    recordarNav();
+    const views = { pruebas: viewPruebas, resultados: viewResultados, config: viewConfig };
     app.innerHTML = bannerArchivo() + (views[ui.tab] || viewPruebas)();
     document.body.classList.toggle('archivo', !!ARCH);
     aplicarSoloLectura(app);
@@ -706,11 +719,11 @@
     renderCursoPick();
   }
 
-  function go(tab) {
+  function go(tab, keepScroll) {
     ui.tab = tab;
     localStorage.setItem(KEY + ':tab', tab);
     render();
-    window.scrollTo(0, 0);
+    if (!keepScroll) window.scrollTo(0, 0);
   }
 
   function renderBackupBadge() {
@@ -748,77 +761,111 @@
    * ========================================================= */
   // Pruebas: una tabla por materia y evaluación (con el peso real de cada prueba); al pulsar
   // una, su editor. ui.pruebasMarcoId: materia elegida ('-' = pruebas sin grupo).
+  /* =========================================================
+   * Vista: Pruebas (lista por materia o por grupo, y cada prueba con «Calificar» y «Preparar»)
+   * ========================================================= */
   function viewPruebas() {
     const setup = needSetup();
     if (setup) return setup;
     if (ui.pruebaId && !pruebaById(ui.pruebaId)) ui.pruebaId = null;
     const p = pruebaById(ui.pruebaId);
-    return p ? editorPrueba(p) : listaPruebas();
+    return p ? vistaPrueba(p) : listaPruebas();
+  }
+
+  // Grupos en el orden de la app: por materia y, dentro, por nombre
+  function gruposOrdenados() {
+    return S.marcos.flatMap((m) => S.grupos.filter((g) => marcoDeGrupo(g) === m).sort((x, y) => x.nombre.localeCompare(y.nombre, 'es', { numeric: true })));
+  }
+  // El grupo de trabajo (compartido por Pruebas, Calificar y Resultados)
+  function grupoActual() {
+    if (!grupoById(ui.resGrupoId)) ui.resGrupoId = (gruposOrdenados()[0] || {}).id || null;
+    return grupoById(ui.resGrupoId);
+  }
+  // Botones de grupo, agrupados por materia. act: acción al pulsar uno
+  function navGrupos(act, selId) {
+    const bloques = S.marcos.map((m) => ({ m, gs: gruposOrdenados().filter((g) => marcoDeGrupo(g) === m) })).filter((b) => b.gs.length);
+    return `<div class="navg" aria-label="Grupo">${bloques.map((b) => `<div class="navg-b">${bloques.length > 1 ? `<span class="navg-m">${esc(marcoCorto(b.m) || b.m.nombre)}</span>` : ''}
+      <div class="seg wrap">${b.gs.map((g) => `<button class="${g.id === selId ? 'on' : ''}" data-act="${act}" data-id="${g.id}" aria-pressed="${g.id === selId}">${esc(g.nombre)}</button>`).join('')}</div></div>`).join('')}</div>`;
   }
 
   function listaPruebas() {
+    const vista = ui.pVista === 'grupo' ? 'grupo' : 'materia';
     const conGrupos = S.marcos.filter((m) => S.grupos.some((g) => marcoDeGrupo(g) === m));
     const sinGrupo = S.pruebas.filter((x) => !marcoDePrueba(x));
-    if (ui.pruebasMarcoId !== '-' && !conGrupos.some((m) => m.id === ui.pruebasMarcoId)) ui.pruebasMarcoId = (conGrupos[0] || {}).id || '-';
+    const g = grupoActual();
+    if (ui.pruebasMarcoId !== '-' && !conGrupos.some((m) => m.id === ui.pruebasMarcoId)) ui.pruebasMarcoId = g ? marcoDeGrupo(g).id : (conGrupos[0] || {}).id || '-';
     if (ui.pruebasMarcoId === '-' && !sinGrupo.length && conGrupos.length) ui.pruebasMarcoId = conGrupos[0].id;
-    const sin = ui.pruebasMarcoId === '-';
-    const marco = sin ? null : marcoById(ui.pruebasMarcoId);
+    const sin = vista === 'materia' && ui.pruebasMarcoId === '-';
+    const marco = vista === 'grupo' ? marcoDeGrupo(g) : sin ? null : marcoById(ui.pruebasMarcoId);
     const ev = EVALS.includes(ui.pruebasEval) ? ui.pruebasEval : 1;
-    const deEv = (e) => (sin ? sinGrupo.filter((x) => Number(x.eval) === e) : pruebasMarcoEval(marco, e));
+    const deEv = (e) => (vista === 'grupo' ? pruebasDe(g.id, e) : sin ? sinGrupo.filter((x) => Number(x.eval) === e) : pruebasMarcoEval(marco, e));
     const porFecha = (a, b) => (a.fecha || '').localeCompare(b.fecha || '') || (a.nombre || '').localeCompare(b.nombre || '');
 
-    const materias = conGrupos.map((m) => `<button class="${m === marco ? 'on' : ''}" data-act="pMarco" data-id="${esc(m.id)}">${esc(marcoCorto(m) || m.nombre)}</button>`).join('')
-      + (sinGrupo.length ? `<button class="${sin ? 'on' : ''}" data-act="pMarco" data-id="-">Sin grupo (${sinGrupo.length})</button>` : '');
+    const selVista = `<div class="seg" aria-label="Ver las pruebas">
+        <button class="${vista === 'materia' ? 'on' : ''}" data-act="pVista" data-v="materia" aria-pressed="${vista === 'materia'}">Por materia</button>
+        <button class="${vista === 'grupo' ? 'on' : ''}" data-act="pVista" data-v="grupo" aria-pressed="${vista === 'grupo'}">Por grupo</button></div>`;
+    const nav = vista === 'grupo' ? navGrupos('pGrupoNav', g.id)
+      : `<div class="seg wrap" aria-label="Materia">${conGrupos.map((m) => `<button class="${m === marco ? 'on' : ''}" data-act="pMarco" data-id="${esc(m.id)}">${esc(marcoCorto(m) || m.nombre)}</button>`).join('')}${sinGrupo.length ? `<button class="${sin ? 'on' : ''}" data-act="pMarco" data-id="-">Sin grupo (${sinGrupo.length})</button>` : ''}</div>`;
     const evals = EVALS.map((e) => `<button class="${e === ev ? 'on' : ''}" data-act="pEvalSel" data-ev="${e}">${EVAL_SHORT[e]} <span class="muted">${deEv(e).length}</span></button>`).join('');
 
-    let cuerpo;
     const ps = deEv(ev).sort(porFecha);
-    if (!ps.length) {
-      cuerpo = `<div class="empty"><p>No hay pruebas de ${sin ? 'este apartado' : esc(marcoCorto(marco))} en la ${EVAL_NAME[ev]}.</p></div>`;
-    } else if (sin) {
-      cuerpo = tablaPruebas(ps, null, ev, null);
+    const donde = vista === 'grupo' ? esc(g.nombre) : sin ? 'sin grupo' : esc(marcoCorto(marco));
+    const nueva = sin ? '' : `<button class="pcard pcard-new" data-act="newPrueba"><span class="pcard-plus" aria-hidden="true">+</span>Nueva prueba<small>${donde} · ${EVAL_NAME[ev]}</small></button>`;
+    let cuerpo;
+    if (vista === 'grupo') {
+      const bloq = pctManual(marco, ev) && ps.length ? bloqueoEval(marco, g.id, ev) : null;
+      cuerpo = (bloq && !bloq.sinCriterios ? avisoBloqueo(marco, bloq) : '') + tarjetasPruebas(ps, marco, ev, g, nueva);
+    } else if (sin || !ps.length) {
+      cuerpo = tarjetasPruebas(ps, null, ev, null, nueva);
     } else {
       const conj = conjuntosPruebas(marco, ev);
       const bloq = pctManual(marco, ev) && conj.length ? bloqueoEval(marco, conj[0].grupos[0].id, ev) : null;
       cuerpo = (bloq && !bloq.sinCriterios ? avisoBloqueo(marco, bloq) : '')
-        + conj.map((cj) => tablaPruebas(cj.pruebas.slice().sort(porFecha), marco, ev, conj.length > 1 ? cj.grupos : null)).join('');
+        + conj.map((cj, i) => (conj.length > 1 ? `<h4 class="ptabla-h">${cj.grupos.map((x) => esc(x.nombre)).join(', ')}</h4>` : '')
+          + tarjetasPruebas(cj.pruebas.slice().sort(porFecha), marco, ev, null, i === conj.length - 1 ? nueva : '')).join('');
     }
+    const avisoSin = vista === 'grupo' && sinGrupo.length ? `<p class="small muted" style="margin-top:10px">${sinGrupo.length === 1 ? 'Hay 1 prueba' : `Hay ${sinGrupo.length} pruebas`} sin ningún grupo. <button class="linkbtn" data-act="verSinGrupo">Verlas</button></p>` : '';
     return `<div class="card">
-      <div class="toolbar">
-        <div class="seg wrap" aria-label="Materia">${materias}</div>
-        <button class="btn primary" data-act="newPrueba">+ Nueva prueba</button>
-      </div>
+      <div class="toolbar">${nav}${selVista}</div>
       <div class="toolbar"><div class="seg" aria-label="Evaluación">${evals}</div></div>
+      ${!ps.length ? `<p class="muted small" style="margin:4px 0 10px">Todavía no hay pruebas de ${donde} en la ${EVAL_NAME[ev]}.</p>` : ''}
       ${cuerpo}
-      ${!sin && ps.length ? `<p class="small muted" style="margin-top:10px"><b>Peso real</b>: cuánto cuenta cada prueba en la nota de la evaluación. No se escribe: sale de los criterios que evalúa y de su porcentaje en la evaluación. Si una prueba pesa más o menos de lo que querías, cambia su <b>peso</b> (frente a las demás pruebas de los mismos criterios) o el porcentaje de sus criterios en <button class="linkbtn" data-act="goPct" data-m="${esc(marco.id)}">Ajustes → Criterios</button>. La cuenta supone que el alumno tiene nota en todas.</p>` : ''}
+      ${avisoSin}
+      ${marco && ps.length ? `<p class="small muted" style="margin-top:12px"><b>Peso real</b>: cuánto cuenta cada prueba en la nota de la evaluación. No se escribe: sale de los criterios que evalúa y de su porcentaje en la evaluación. Si una prueba pesa más o menos de lo que querías, cambia su <b>peso</b> (frente a las demás pruebas de los mismos criterios) o el porcentaje de sus criterios en <button class="linkbtn" data-act="goPct" data-m="${esc(marco.id)}">Ajustes → Criterios</button>. La cuenta supone que el alumno tiene nota en todas.</p>` : ''}
     </div>`;
   }
 
-  // Tabla de pruebas de una evaluación. grupos: si los grupos no hacen las mismas pruebas, a quién se refiere.
-  function tablaPruebas(ps, marco, ev, grupos) {
-    const real = marco ? pesoRealPruebas(ps, marco, ev) : null;
-    const filas = ps.map((p) => {
+  // Tarjetas de las pruebas de una evaluación. g: el grupo que se está viendo (vista por grupo), o null
+  function tarjetasPruebas(ps, marco, ev, g, extra) {
+    const real = marco && ps.length ? pesoRealPruebas(ps, marco, ev) : null;
+    const cards = ps.map((p) => {
       const crits = pruebaCrits(p);
       const gs = p.grupos.map(grupoById).filter(Boolean);
-      const total = gs.reduce((t, g) => t + g.alumnos.length, 0);
-      const hechos = gs.reduce((t, g) => t + g.alumnos.filter((a) => p.notas[a.id]).length, 0);
+      const cuenta = g ? [g] : gs;
+      const total = cuenta.reduce((t, x) => t + x.alumnos.length, 0);
+      const hechos = cuenta.reduce((t, x) => t + x.alumnos.filter((a) => p.notas[a.id]).length, 0);
+      const otros = g ? gs.filter((x) => x.id !== g.id) : [];
       const r = real ? real.get(p) : null;
-      return `<tr>
-        <td class="c-nombre"><button class="linkbtn" data-act="selPrueba" data-id="${p.id}">${esc(p.nombre || 'Prueba sin nombre')}</button>${p.fecha ? `<small>${esc(fechaCorta(p.fecha))}</small>` : ''}</td>
-        <td class="c-grupos">${gs.map((g) => esc(g.nombre)).join(', ') || '<span class="g-fail">sin grupo</span>'}</td>
-        <td class="c-crits">${crits.length ? crits.map((c) => (!marco || critByCode(marco, c) ? `<span class="pill">${esc(c)}</span>` : `<span class="pill warn" title="Este criterio no existe en ${esc(marco.nombre)}">${esc(c)} ?</span>`)).join(' ') : '<span class="pill warn" title="Sin criterios, sus notas no cuentan: no se puede calificar">sin criterios</span>'}</td>
-        <td class="c-num">${total ? `${hechos}/${total}` : '–'}</td>
-        <td class="c-peso"><input class="num" type="text" inputmode="decimal" value="${fmtIn(p.peso)}" data-ch="pPesoL" data-id="${p.id}" aria-label="Peso de ${esc(p.nombre || 'la prueba')}"></td>
-        ${real ? `<td class="c-real">${crits.length ? `<span class="barra" style="--w:${Math.min(100, r).toFixed(1)}%"></span>${fmtPct(r)}` : '<span class="muted">0 %</span>'}</td>` : ''}
-        <td class="c-acc"><button class="btn sm" data-act="goCalificar" data-id="${p.id}">Calificar</button></td>
-      </tr>`;
+      const lista = !avisosPrueba(p).some((a) => a.id === 'grupos' || a.id === 'preguntas' || a.id === 'sincrit');
+      return `<article class="pcard">
+        <button class="pcard-main" data-act="abrirP" data-id="${p.id}" title="${lista ? 'Abrir para calificar' : 'Abrir para prepararla'}">
+          <span class="pcard-t">${esc(p.nombre || 'Prueba sin nombre')}</span>
+          <span class="pcard-f">${p.fecha ? esc(fechaCorta(p.fecha)) : ''}</span>
+        </button>
+        <div class="pcard-gr small">${g ? (otros.length ? `También en ${otros.map((x) => esc(x.nombre)).join(', ')}` : '') : gs.map((x) => esc(x.nombre)).join(', ') || '<span class="g-fail">sin grupo</span>'}</div>
+        <div class="pcard-crits">${crits.length ? crits.map((c) => (!marco || critByCode(marco, c) ? `<span class="pill">${esc(c)}</span>` : `<span class="pill warn" title="Este criterio no existe en ${esc(marco.nombre)}">${esc(c)} ?</span>`)).join(' ') : '<span class="pill warn" title="Sin criterios, sus notas no cuentan: no se puede calificar">sin criterios</span>'}</div>
+        <div class="pcard-meta">
+          <span class="pcard-prog" title="Alumnos con nota${g ? ' en ' + esc(g.nombre) : ''}"><span class="barra" style="--w:${total ? (100 * hechos / total).toFixed(1) : 0}%"></span>${total ? `${hechos}/${total}` : '–'} calificados</span>
+          <label class="pcard-peso" title="Cuánto pesa frente a otras pruebas que evalúan los mismos criterios (1 = normal)">Peso <input class="num" type="text" inputmode="decimal" value="${fmtIn(p.peso)}" data-ch="pPesoL" data-id="${p.id}" aria-label="Peso de ${esc(p.nombre || 'la prueba')}"></label>
+          ${real ? `<span class="pcard-real" title="Cuánto cuenta en la nota de la evaluación, según sus criterios y los pesos">Peso real <b>${crits.length ? fmtPct(r) : '0 %'}</b></span>` : ''}
+        </div>
+        <div class="pcard-acc">
+          <button class="btn sm ${lista ? 'primary' : ''}" data-act="goCalificar" data-id="${p.id}">Calificar</button>
+          <button class="btn sm ${lista ? '' : 'primary'}" data-act="goPrueba" data-id="${p.id}">Preparar</button>
+        </div>
+      </article>`;
     }).join('');
-    return `${grupos ? `<h4 class="ptabla-h">${grupos.map((g) => esc(g.nombre)).join(', ')}</h4>` : ''}
-      <div class="gridwrap"><table class="ptabla"><thead><tr>
-        <th class="c-nombre">Prueba</th><th class="c-grupos">Grupos</th><th class="c-crits">Criterios</th><th class="c-num">Calificados</th>
-        <th class="c-peso" title="Cuánto pesa frente a otras pruebas que evalúan los mismos criterios (1 = normal)">Peso</th>
-        ${real ? '<th class="c-real" title="Cuánto cuenta en la nota de la evaluación, según sus criterios y los pesos">Peso real</th>' : ''}<th class="c-acc"></th>
-      </tr></thead><tbody>${filas}</tbody></table></div>`;
+    return `<div class="pcards">${cards}${extra || ''}</div>`;
   }
 
   // Línea del editor: cuánto cuenta esta prueba en su evaluación
@@ -854,6 +901,31 @@
     return d && m ? `${d}/${m}/${y.slice(2)}` : f;
   }
 
+  // Una prueba abierta: cabecera común y dos apartados, Calificar y Preparar
+  function vistaPrueba(p) {
+    const marco = marcoDePrueba(p);
+    const sub = ui.pSub === 'preparar' ? 'preparar' : 'calificar';
+    if (sub === 'calificar') ui.calPruebaId = p.id;
+    const gs = p.grupos.map(grupoById).filter(Boolean);
+    const volver = ui.pVista === 'grupo' && grupoById(ui.resGrupoId) && p.grupos.includes(ui.resGrupoId) ? grupoById(ui.resGrupoId).nombre : marco ? marcoCorto(marco) : '';
+    return `<div class="noprint" style="margin-bottom:8px"><button class="btn sm" data-act="volverPruebas">← Pruebas${volver ? ' de ' + esc(volver) : ''} · ${EVAL_SHORT[Number(p.eval)] || ''}</button></div>
+    <div class="card phead">
+      <div class="phead-t">
+        <h2>${esc(p.nombre || 'Prueba sin nombre')}</h2>
+        <span class="muted small">${marco ? esc(marco.nombre) + ' · ' : ''}${EVAL_NAME[Number(p.eval)] || ''}${gs.length ? ' · ' + gs.map((g) => esc(g.nombre)).join(', ') : ''}${p.fecha ? ' · ' + esc(fechaCorta(p.fecha)) : ''}</span>
+      </div>
+      <div class="seg phead-sub" role="tablist" aria-label="Apartado de la prueba">
+        <button role="tab" class="${sub === 'calificar' ? 'on' : ''}" aria-selected="${sub === 'calificar'}" data-act="goCalificar" data-id="${p.id}">Calificar</button>
+        <button role="tab" class="${sub === 'preparar' ? 'on' : ''}" aria-selected="${sub === 'preparar'}" data-act="goPrueba" data-id="${p.id}">Preparar</button>
+      </div>
+      <div class="row phead-acc">
+        <button class="btn sm" data-act="dupPrueba" data-id="${p.id}">Duplicar</button>
+        <button class="btn sm danger" data-act="delPrueba" data-id="${p.id}">Eliminar</button>
+      </div>
+    </div>
+    ${sub === 'calificar' ? calificarPrueba(p) : editorPrueba(p)}`;
+  }
+
   function editorPrueba(p) {
     const marco = marcoDePrueba(p);
     const crits = sortedCrits(marco);
@@ -881,16 +953,7 @@
         </td>
       </tr>`).join('');
 
-    return `<div class="noprint" style="margin-bottom:8px"><button class="btn sm" data-act="volverPruebas">← Pruebas${marco ? ' de ' + esc(marcoCorto(marco)) : ''} · ${EVAL_SHORT[Number(p.eval)] || ''}</button></div>
-    <div class="card stack">
-      <div class="row between">
-        <h2>${esc(p.nombre || 'Prueba sin nombre')}</h2>
-        <div class="row">
-          <button class="btn primary" data-act="goCalificar" data-id="${p.id}">Calificar →</button>
-          <button class="btn sm" data-act="dupPrueba" data-id="${p.id}">Duplicar</button>
-          <button class="btn sm danger" data-act="delPrueba" data-id="${p.id}">Eliminar</button>
-        </div>
-      </div>
+    return `<div class="card stack">
       <div class="form-grid">
         <label class="field wide">Nombre<input type="text" value="${esc(p.nombre)}" placeholder="p. ej. Examen unidad 2" data-ch="pNombre"></label>
         <label class="field">Fecha<input type="date" value="${esc(p.fecha || '')}" data-ch="pFecha"></label>
@@ -973,26 +1036,35 @@
   // Las preguntas sin criterio solo se avisan en el editor: a veces son a propósito
   // (p. ej. puntos de presentación) y no deben frenar cada vez.
   function preCalificar(p) {
-    if (soloLectura()) { ui.calPruebaId = p.id; return go('calificar'); }
+    if (soloLectura()) return abrirCalificar(p);
     const avisos = avisosPrueba(p).filter((a) => a.id !== 'criterios' && !(a.id === 'suma' && p.sumaAceptada === firmaSuma(p)));
-    if (!avisos.length) { ui.calPruebaId = p.id; return go('calificar'); }
+    if (!avisos.length) return abrirCalificar(p);
     // Sin criterios no se puede calificar: se vuelve a la prueba para marcarlos
     if (avisos.some((a) => a.id === 'sincrit')) {
       return openModal(`<header><h2>Faltan los criterios</h2><button class="btn ghost" data-act="closeModal">✕</button></header>
         <p class="small">«${esc(p.nombre || 'Prueba sin nombre')}» no se puede calificar todavía:</p>
         ${avisosHtml(p, avisos, false)}
-        <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn primary" data-act="abrirPrueba" data-id="${p.id}">Ir a la prueba</button></div>`);
+        <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn primary" data-act="abrirPrueba" data-id="${p.id}">Prepararla</button></div>`);
     }
     const suma = avisos.find((a) => a.id === 'suma');
     openModal(`<header><h2>Antes de calificar</h2><button class="btn ghost" data-act="closeModal">✕</button></header>
       <p class="small">Revisa esto en «${esc(p.nombre || 'Prueba sin nombre')}»:</p>
       ${avisosHtml(p, avisos, false)}
       <div class="row" style="justify-content:flex-end;margin-top:14px;gap:8px">
-        <button class="btn" data-act="closeModal">Volver a la prueba</button>
+        <button class="btn" data-act="abrirPrueba" data-id="${p.id}">Volver a prepararla</button>
         <button class="btn" data-act="calificarIgual" data-id="${p.id}">Calificar igualmente</button>
         ${suma ? `<button class="btn primary" data-act="ajustarYCalificar" data-id="${p.id}">${suma.arreglo.corto} y calificar</button>` : ''}
       </div>`);
   }
+
+  // Abrir una prueba en uno de sus apartados
+  function abrirPruebaEn(p, sub) {
+    const cambia = ui.pruebaId !== p.id;
+    ui.pruebaId = p.id; ui.pSub = sub;
+    if (sub === 'calificar') ui.calPruebaId = p.id;
+    go('pruebas', !cambia);
+  }
+  const abrirCalificar = (p) => abrirPruebaEn(p, 'calificar');
 
   function ajustarSobre(p) {
     const max = pruebaMax(p);
@@ -1007,37 +1079,31 @@
   /* =========================================================
    * Vista: Calificar
    * ========================================================= */
-  function viewCalificar() {
-    const setup = needSetup();
-    if (setup) return setup;
-    if (!S.pruebas.length) return `<div class="card empty"><p>Primero crea una prueba.</p><button class="btn primary" data-act="go" data-tab="pruebas">Ir a Pruebas</button></div>`;
-    if (!pruebaById(ui.calPruebaId)) ui.calPruebaId = (pruebaById(ui.pruebaId) || S.pruebas[S.pruebas.length - 1]).id;
-    const p = pruebaById(ui.calPruebaId);
-    if (!p.grupos.includes(ui.calGrupoId)) ui.calGrupoId = p.grupos[0] || null;
+  // Apartado «Calificar» de una prueba: la tabla de notas de uno de sus grupos
+  function calificarPrueba(p) {
+    // El grupo: el que se está viendo, si hace la prueba
+    if (!p.grupos.includes(ui.calGrupoId)) ui.calGrupoId = p.grupos.includes(ui.resGrupoId) ? ui.resGrupoId : p.grupos.find(grupoById) || null;
     const g = grupoById(ui.calGrupoId);
 
-    const selPrueba = `<select data-ch="calPrueba">${EVALS.map((e) => {
-      const ps = S.pruebas.filter((x) => Number(x.eval) === e);
-      return ps.length ? `<optgroup label="${EVAL_NAME[e]}">${ps.map((x) => `<option value="${x.id}" ${x.id === p.id ? 'selected' : ''}>${esc(x.nombre || 'Sin nombre')}</option>`).join('')}</optgroup>` : '';
-    }).join('')}</select>`;
-    const selGrupo = p.grupos.length > 1
-      ? grupoSelect('calGrupo', p.grupos.map(grupoById).filter(Boolean), ui.calGrupoId)
+    const gsP = gruposOrdenados().filter((x) => p.grupos.includes(x.id));
+    const selGrupo = gsP.length > 1
+      ? `<div class="seg wrap" aria-label="Grupo">${gsP.map((x) => `<button class="${x.id === ui.calGrupoId ? 'on' : ''}" data-act="calGrupo" data-id="${x.id}" aria-pressed="${x.id === ui.calGrupoId}">${esc(x.nombre)} <span class="muted">${x.alumnos.filter((a) => p.notas[a.id]).length}/${x.alumnos.length}</span></button>`).join('')}</div>`
       : g ? `<span class="pill grey">${esc(g.nombre)}</span>` : '';
     const modo = `<div class="seg" title="Cómo introducir las notas de esta prueba">
         <button class="${p.modo !== 'global' ? 'on' : ''}" data-act="setModo" data-modo="preguntas">Por preguntas</button>
         <button class="${p.modo === 'global' ? 'on' : ''}" data-act="setModo" data-modo="global">Nota global</button></div>`;
 
     let body;
-    if (!g) body = `<div class="empty">Esta prueba no tiene ningún grupo asignado. <button class="btn sm" data-act="goPrueba" data-id="${p.id}">Editar prueba</button></div>`;
+    if (!g) body = `<div class="empty">Esta prueba no tiene ningún grupo asignado. <button class="btn sm primary" data-act="goPrueba" data-id="${p.id}">Prepararla</button></div>`;
     else if (!g.alumnos.length) body = `<div class="empty">El grupo ${esc(g.nombre)} no tiene alumnos. <button class="btn sm" data-act="go" data-tab="config">Añadir alumnos</button></div>`;
-    else if (!p.preguntas.length) body = `<div class="empty">La prueba no tiene preguntas. <button class="btn sm" data-act="goPrueba" data-id="${p.id}">Definir preguntas</button></div>`;
-    else if (!pruebaCrits(p).length) body = `<div class="empty">La prueba no evalúa ningún criterio: sus notas no contarían. Marca al menos un criterio en sus preguntas para poder calificarla. <button class="btn sm primary" data-act="goPrueba" data-id="${p.id}">Ir a la prueba</button></div>`;
+    else if (!p.preguntas.length) body = `<div class="empty">La prueba no tiene preguntas. <button class="btn sm primary" data-act="goPrueba" data-id="${p.id}">Prepararla</button></div>`;
+    else if (!pruebaCrits(p).length) body = `<div class="empty">La prueba no evalúa ningún criterio: sus notas no contarían. Marca al menos un criterio en sus preguntas para poder calificarla. <button class="btn sm primary" data-act="goPrueba" data-id="${p.id}">Prepararla</button></div>`;
     else body = gridCalificar(p, g);
     const avisoSuma = avisosPrueba(p).filter((a) => a.id === 'suma');
 
     return `<div class="card">
       <div class="toolbar">
-        <div class="picker">${selPrueba}${selGrupo}</div>
+        <div class="picker">${selGrupo}</div>
         ${modo}
       </div>
       ${avisosHtml(p, avisoSuma)}
@@ -1138,13 +1204,12 @@
   function viewResultados() {
     const setup = needSetup();
     if (setup) return setup;
-    if (!grupoById(ui.resGrupoId)) ui.resGrupoId = S.grupos[0].id;
-    const g = grupoById(ui.resGrupoId);
+    const g = grupoActual();
     const ev = ui.resEval;
 
     const head = `<div class="noprint">
       <div class="toolbar">
-        <div class="picker">${grupoSelect('resGrupo', S.grupos, g.id)}</div>
+        ${navGrupos('resGrupo', g.id)}
         <div class="row">
           <button class="btn" data-act="print">Imprimir</button>
           <button class="btn primary" data-act="exportXlsx">Exportar a Excel</button>
@@ -1652,16 +1717,18 @@
 
   function newPrueba() {
     const last = S.pruebas[S.pruebas.length - 1];
-    // Se crea en la materia y la evaluación que se están viendo, con los grupos de esa materia
-    const m = ui.pruebasMarcoId && ui.pruebasMarcoId !== '-' ? marcoById(ui.pruebasMarcoId) : null;
+    // Se crea en la evaluación que se está viendo: por grupo, para ese grupo; por materia, para
+    // todos los grupos de esa materia (se pueden quitar al prepararla)
+    const g = ui.pVista === 'grupo' ? grupoById(ui.resGrupoId) : null;
+    const m = !g && ui.pruebasMarcoId && ui.pruebasMarcoId !== '-' ? marcoById(ui.pruebasMarcoId) : null;
     const p = {
       id: uid(), nombre: '', fecha: today(), eval: EVALS.includes(ui.pruebasEval) ? ui.pruebasEval : 1,
-      grupos: m ? S.grupos.filter((g) => marcoDeGrupo(g) === m).map((g) => g.id) : S.grupos.length === 1 ? [S.grupos[0].id] : [],
+      grupos: g ? [g.id] : m ? S.grupos.filter((x) => marcoDeGrupo(x) === m).map((x) => x.id) : S.grupos.length === 1 ? [S.grupos[0].id] : [],
       peso: 1, sobre: last ? Number(last.sobre) || 10 : 10, modo: 'preguntas', preguntas: [], notas: {}
     };
     S.pruebas.push(p);
-    ui.pruebaId = p.id;
-    save(); render();
+    ui.pruebaId = p.id; ui.pSub = 'preparar';
+    save(); render(); window.scrollTo(0, 0);
     setTimeout(() => $('[data-ch="pNombre"]')?.focus(), 0);
   }
 
@@ -1692,8 +1759,7 @@
   // Sección del manual que corresponde a la pantalla actual
   function seccionManual() {
     if (ARCH) return 'cerrar-curso';
-    if (ui.tab === 'pruebas') return ui.pruebaId ? 'pruebas' : 'peso-real';
-    if (ui.tab === 'calificar') return 'calificar';
+    if (ui.tab === 'pruebas') return ui.pruebaId ? (ui.pSub === 'preparar' ? 'pruebas' : 'calificar') : 'peso-real';
     if (ui.tab === 'resultados') return 'resultados';
     return { grupos: 'grupos', criterios: 'porcentajes', calculo: 'final', datos: 'copias', seguridad: 'contrasena', apariencia: 'que-es' }[ui.cfgTab] || 'empezar';
   }
@@ -1721,26 +1787,53 @@
       S = demoState(); save(); go('resultados');
       toast('Datos de ejemplo cargados');
     },
-    selPrueba: (d) => { ui.pruebaId = d.id; render(); window.scrollTo(0, 0); },
-    pMarco: (d) => { ui.pruebasMarcoId = d.id; render(); },
-    pEvalSel: (d) => { ui.pruebasEval = Number(d.ev); render(); },
+    selPrueba: (d) => abrirPruebaEn(pruebaById(d.id), 'preparar'),
+    abrirP: (d) => {
+      const p = pruebaById(d.id);
+      const lista = !avisosPrueba(p).some((a) => a.id === 'grupos' || a.id === 'preguntas' || a.id === 'sincrit');
+      if (lista) preCalificar(p); else abrirPruebaEn(p, 'preparar');
+    },
+    pVista: (d) => {
+      ui.pVista = d.v === 'grupo' ? 'grupo' : 'materia';
+      // Al pasar a «por grupo», el de la materia que se estaba viendo
+      const m = marcoById(ui.pruebasMarcoId), g = grupoById(ui.resGrupoId);
+      if (ui.pVista === 'grupo' && m && (!g || marcoDeGrupo(g) !== m)) ui.resGrupoId = (gruposOrdenados().find((x) => marcoDeGrupo(x) === m) || {}).id || ui.resGrupoId;
+      render();
+    },
+    pGrupoNav: (d) => { ui.resGrupoId = d.id; ui.pruebasMarcoId = marcoDeGrupo(grupoById(d.id)).id; render(); },
+    verSinGrupo: () => { ui.pVista = 'materia'; ui.pruebasMarcoId = '-'; render(); },
+    pMarco: (d) => {
+      ui.pruebasMarcoId = d.id;
+      // El grupo de trabajo pasa a uno de esa materia (para Resultados y la vista por grupo)
+      const m = marcoById(d.id), g = grupoById(ui.resGrupoId);
+      if (m && (!g || marcoDeGrupo(g) !== m)) ui.resGrupoId = (gruposOrdenados().find((x) => marcoDeGrupo(x) === m) || {}).id || ui.resGrupoId;
+      render();
+    },
+    pEvalSel: (d) => { ui.pruebasEval = Number(d.ev); if (ui.resEval !== 'F') ui.resEval = ui.pruebasEval; render(); },
     volverPruebas: () => {
       const p = curP();
-      if (p) { ui.pruebasEval = Number(p.eval) || 1; const m = marcoDePrueba(p); ui.pruebasMarcoId = m ? m.id : '-'; }
+      if (p) {
+        ui.pruebasEval = Number(p.eval) || 1;
+        const m = marcoDePrueba(p); ui.pruebasMarcoId = m ? m.id : '-';
+        // Por grupo: el grupo que se estaba calificando
+        if (p.grupos.includes(ui.calGrupoId)) ui.resGrupoId = ui.calGrupoId;
+        else if (!p.grupos.includes(ui.resGrupoId) && p.grupos.find(grupoById)) ui.resGrupoId = p.grupos.find(grupoById);
+        if (!m && ui.pVista === 'grupo') ui.pVista = 'materia';
+      }
       ui.pruebaId = null; render();
     },
     verPruebas: (d) => { ui.pruebaId = null; ui.pruebasMarcoId = d.m; ui.pruebasEval = Number(d.ev) || 1; go('pruebas'); },
-    abrirPrueba: (d) => { closeModal(); ui.pruebaId = d.id; go('pruebas'); },
+    abrirPrueba: (d) => { closeModal(); abrirPruebaEn(pruebaById(d.id), 'preparar'); },
     newPrueba,
     goCalificar: (d) => preCalificar(pruebaById(d.id)),
     calificarIgual: (d) => {
       const p = pruebaById(d.id);
       if (sumaDescuadrada(p)) { p.sumaAceptada = firmaSuma(p); save(); } // no volver a preguntar mientras no cambie
-      closeModal(); ui.calPruebaId = p.id; go('calificar');
+      closeModal(); abrirCalificar(p);
     },
     ajustarYCalificar: (d) => {
       const p = pruebaById(d.id);
-      ajustarSobre(p); closeModal(); ui.calPruebaId = p.id; go('calificar');
+      ajustarSobre(p); closeModal(); abrirCalificar(p);
       toast(`Ahora se califica sobre ${n2(p.sobre)}`);
     },
     ajustarSobre: (d) => {
@@ -1748,14 +1841,14 @@
       ajustarSobre(p); render();
       toast(`Ahora se califica sobre ${n2(p.sobre)}`);
     },
-    goPrueba: (d) => { ui.pruebaId = d.id; go('pruebas'); },
+    goPrueba: (d) => abrirPruebaEn(pruebaById(d.id), 'preparar'),
     dupPrueba: (d) => {
       const p = pruebaById(d.id);
       const c = JSON.parse(JSON.stringify(p));
       c.id = uid(); c.nombre = (p.nombre || 'Prueba') + ' (copia)'; c.notas = {}; delete c.sumaAceptada;
       const map = {};
       c.preguntas.forEach((q) => { const nid = uid(); map[q.id] = nid; q.id = nid; });
-      S.pruebas.push(c); ui.pruebaId = c.id; save(); render();
+      S.pruebas.push(c); ui.pruebaId = c.id; ui.pSub = 'preparar'; save(); render(); window.scrollTo(0, 0);
       toast('Prueba duplicada (sin notas)');
     },
     delPrueba: (d) => {
@@ -1789,14 +1882,15 @@
       q.criterios = q.criterios.includes(d.code) ? q.criterios.filter((c) => c !== d.code) : [...q.criterios, d.code].sort(cmpCode);
       save(); render();
     },
-    calGrupo: (d) => { ui.calGrupoId = d.id; render(); },
+    calGrupo: (d) => { ui.calGrupoId = ui.resGrupoId = d.id; render(); },
     setModo: (d) => {
       const p = pruebaById(ui.calPruebaId);
       if (p.modo === d.modo) return;
       p.modo = d.modo; save(); render();
     },
-    resGrupo: (d) => { ui.resGrupoId = d.id; render(); },
-    resEval: (d) => { ui.resEval = d.ev === 'F' ? 'F' : Number(d.ev); render(); },
+    resGrupo: (d) => { ui.resGrupoId = d.id; ui.pruebasMarcoId = marcoDeGrupo(grupoById(d.id)).id; render(); },
+    // La evaluación que se mira en Pruebas y en Resultados va a la par (salvo la final)
+    resEval: (d) => { ui.resEval = d.ev === 'F' ? 'F' : Number(d.ev); if (ui.resEval !== 'F') ui.pruebasEval = ui.resEval; render(); },
     ficha: (d) => showFicha(d.id),
     etqEdit: (d, el) => abrirEtq(d, el),
     etqAdd: (d, el) => {
@@ -2025,7 +2119,7 @@
       q.max = v; save(); render();
     },
     calPrueba: (el) => { ui.calPruebaId = el.value; render(); },
-    calGrupo: (el) => { ui.calGrupoId = el.value; render(); },
+    calGrupo: (el) => { ui.calGrupoId = ui.resGrupoId = el.value; render(); },
     resGrupo: (el) => { ui.resGrupoId = el.value; render(); },
     gNombre: (el) => { if (el.value.trim()) { grupoById(el.dataset.id).nombre = el.value.trim(); save(); render(); } },
     gMarco: (el) => {
@@ -2335,6 +2429,7 @@
    * ========================================================= */
   // Acciones y cambios que se permiten al consultar un curso cerrado (todo lo demás, no)
   const LECTURA_ACT = new Set(['go', 'goCfg', 'selPrueba', 'pMarco', 'pEvalSel', 'volverPruebas', 'goPrueba', 'abrirPrueba', 'verPruebas',
+    'abrirP', 'pVista', 'pGrupoNav', 'verSinGrupo',
     'goPct', 'goCalificar', 'calGrupo', 'resGrupo', 'resEval', 'ficha', 'closeModal', 'closePopover', 'explica', 'critInfo', 'print',
     'exportXlsx', 'cfgTab', 'cfgMarco', 'cfgGrupo', 'novedades', 'verGuia', 'instalar', 'guiaInstalar', 'guiaCopias', 'bloquear',
     'verCurso', 'volverActual', 'permitirCambios', 'terminarCambios', 'exportarCurso', 'manual']);

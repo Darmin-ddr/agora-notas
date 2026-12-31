@@ -5,6 +5,13 @@ Historial de cambios de Ágora · notas. La app muestra este mismo archivo en su
 <!-- Formato: cada versión empieza con «## X.Y.Z — AAAA-MM-DD» y sigue con una lista de «- ».
      Añade las versiones nuevas arriba y sube el mismo número en js/version.js. -->
 
+## 1.12.0 — 2026-12-31
+
+- **Pruebas y Calificar, en una sola pestaña.** *Pruebas* muestra **tarjetas** con cada prueba: fecha, criterios, cuántos alumnos tienen ya nota, su peso y su peso real. Al abrir una hay dos apartados: **Calificar** (la tabla de notas) y **Preparar** (nombre, grupos, preguntas y criterios).
+- **Por materia o por grupo**: elige cómo ver las pruebas. Por grupo, cada prueba compartida lo indica («También en 1º Bach B»).
+- **Nueva prueba** desde su propia tarjeta: se crea ya en el grupo (o la materia) y la evaluación que estás viendo.
+- **Resultados** usa el mismo selector de grupo y va a la par con Pruebas: el grupo y la evaluación se mantienen al cambiar de pestaña, y la app recuerda dónde estabas.
+
 ## 1.11.0 — 2026-12-31
 
 - **Etiquetas de alumnos**: marcas cortas (NEAE, Refuerzo, Repetidor…) que se ven como **galletas de color** junto al nombre al calificar, en Resultados y en *Ajustes → Grupos y alumnos*. Al pasar el ratón aparece un lápiz: pulsa una etiqueta (o **+ etiqueta**) para añadir, quitar o cambiar el color. Cada etiqueta tiene su color, el mismo en todos los alumnos, y las que ya usas en el curso se ofrecen con un clic.

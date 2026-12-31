@@ -619,3 +619,36 @@ table.grid td.name .nm { overflow: hidden; text-overflow: ellipsis; white-space:
 .ficha-etq { margin: 12px 0 4px; display: flex; flex-direction: column; gap: 6px; }
 .field-l { font-size: .82rem; color: var(--ink-2); font-weight: 600; }
 @media print { .etqs button.etq::after { display: none; } }
+
+/* ---------- Pruebas: navegador, tarjetas y prueba abierta (1.12.0) ---------- */
+.navg { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-end; }
+.navg-b { display: flex; flex-direction: column; gap: 3px; }
+.navg-m { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--ink-3); padding-left: 2px; }
+.pcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 4px 0 8px; }
+.pcard { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); box-shadow: var(--shadow); min-width: 0; }
+.pcard:hover { border-color: color-mix(in srgb, var(--bleu-2) 55%, var(--line)); }
+.pcard-main { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; border: 0; background: none; padding: 0; text-align: left; cursor: pointer; font: inherit; color: var(--ink); }
+.pcard-main:hover .pcard-t { color: var(--bleu); text-decoration: underline; }
+.pcard-t { font-weight: 700; font-size: 1rem; line-height: 1.3; min-width: 0; overflow-wrap: anywhere; }
+.pcard-f { flex: 0 0 auto; font-size: .78rem; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.pcard-gr { color: var(--ink-2); margin-top: -4px; min-height: 0; }
+.pcard-gr:empty { display: none; }
+.pcard-crits { display: flex; flex-wrap: wrap; gap: 3px; }
+.pcard-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: .8rem; color: var(--ink-2); }
+.pcard-prog { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.pcard-prog .barra { position: relative; display: inline-block; width: 46px; height: 6px; border-radius: 3px; background: var(--chip-grey); overflow: hidden; }
+.pcard-prog .barra::after { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--w); background: var(--vert); border-radius: 3px; }
+.pcard-peso { display: inline-flex; align-items: center; gap: 5px; }
+.pcard-peso input { width: 52px; height: var(--ctl-sm); line-height: calc(var(--ctl-sm) - 2px); text-align: center; }
+.pcard-real b { color: var(--ink); }
+.pcard-acc { display: flex; gap: 6px; margin-top: auto; }
+.pcard-acc .btn { flex: 1; }
+.pcard-new { align-items: center; justify-content: center; gap: 2px; min-height: 150px; border: 2px dashed var(--line); box-shadow: none; background: none; cursor: pointer; font: inherit; font-weight: 700; color: var(--ink-2); }
+.pcard-new:hover { border-color: var(--bleu-2); color: var(--bleu); }
+.pcard-new small { font-weight: 500; color: var(--ink-3); }
+.pcard-plus { font-size: 1.8rem; line-height: 1; font-weight: 400; }
+.phead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 12px; }
+.phead-t { flex: 1 1 260px; min-width: 0; }
+.phead-t h2 { margin: 0 0 2px; }
+.phead-acc { gap: 6px; }
+@media (max-width: 560px) { .pcards { grid-template-columns: 1fr; } .phead-sub { width: 100%; } .phead-sub button { flex: 1; } }
