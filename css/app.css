@@ -621,9 +621,24 @@ table.grid td.name .nm { overflow: hidden; text-overflow: ellipsis; white-space:
 @media print { .etqs button.etq::after { display: none; } }
 
 /* ---------- Pruebas: navegador, tarjetas y prueba abierta (1.12.0) ---------- */
-.navg { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-end; }
-.navg-b { display: flex; flex-direction: column; gap: 3px; }
-.navg-m { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--ink-3); padding-left: 2px; }
+/* Navegador: cada materia es una caja con su nombre y sus grupos dentro */
+.navg { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+.navg-b { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 7px 8px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--foot); }
+.navg-b.on { border-color: color-mix(in srgb, var(--bleu) 45%, var(--line)); background: color-mix(in srgb, var(--bleu) 6%, var(--card)); }
+.navg-m { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--ink-3); padding: 0 2px; }
+.navg-b.on .navg-m { color: var(--bleu); }
+.navg-gs { display: flex; flex-wrap: wrap; gap: 4px; }
+.navg-g { height: var(--ctl-sm); padding: 0 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--field); color: var(--ink-2); font: inherit; font-size: .86rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.navg-g:hover { border-color: var(--bleu-2); color: var(--ink); }
+.navg-g.on { background: var(--bleu); border-color: var(--bleu); color: var(--on-accent); }
+/* Cabecera de la lista: título y evaluación, separados del navegador */
+.lhead { display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 8px 28px; padding-top: 12px; margin: 2px 0 12px; border-top: 1px solid var(--line); }
+.lhead-t { margin: 0; font-size: 1rem; font-weight: 500; }
+.lhead-t b { font-weight: 700; }
+.lhead-ev { display: flex; align-items: center; gap: 8px; }
+.lhead-l { font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--ink-3); }
+.lhead-n { display: inline-block; min-width: 18px; margin-left: 4px; padding: 0 5px; border-radius: 999px; background: var(--chip-grey); color: var(--ink-2); font-size: .72rem; line-height: 1.5; }
+.seg button.on .lhead-n { background: color-mix(in srgb, var(--on-accent) 25%, transparent); color: inherit; }
 .pcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 4px 0 8px; }
 .pcard { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); box-shadow: var(--shadow); min-width: 0; }
 .pcard:hover { border-color: color-mix(in srgb, var(--bleu-2) 55%, var(--line)); }

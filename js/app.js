@@ -784,8 +784,18 @@
   // Botones de grupo, agrupados por materia. act: acción al pulsar uno
   function navGrupos(act, selId) {
     const bloques = S.marcos.map((m) => ({ m, gs: gruposOrdenados().filter((g) => marcoDeGrupo(g) === m) })).filter((b) => b.gs.length);
-    return `<div class="navg" aria-label="Grupo">${bloques.map((b) => `<div class="navg-b">${bloques.length > 1 ? `<span class="navg-m">${esc(marcoCorto(b.m) || b.m.nombre)}</span>` : ''}
-      <div class="seg wrap">${b.gs.map((g) => `<button class="${g.id === selId ? 'on' : ''}" data-act="${act}" data-id="${g.id}" aria-pressed="${g.id === selId}">${esc(g.nombre)}</button>`).join('')}</div></div>`).join('')}</div>`;
+    const sel = grupoById(selId);
+    return `<div class="navg" role="group" aria-label="Grupo">${bloques.map((b) => `<div class="navg-b ${sel && marcoDeGrupo(sel) === b.m ? 'on' : ''}" role="group" aria-label="${esc(marcoCorto(b.m) || b.m.nombre)}">
+      <span class="navg-m">${esc(marcoCorto(b.m) || b.m.nombre)}</span>
+      <div class="navg-gs">${b.gs.map((g) => `<button class="navg-g ${g.id === selId ? 'on' : ''}" data-act="${act}" data-id="${g.id}" aria-pressed="${g.id === selId}">${esc(g.nombre)}</button>`).join('')}</div></div>`).join('')}</div>`;
+  }
+  // Cabecera de una lista: qué se está viendo y la evaluación (que filtra lo de debajo)
+  function cabLista(titulo, evs, act, sel, cuenta) {
+    return `<div class="lhead">
+      <h3 class="lhead-t">${titulo}</h3>
+      <div class="lhead-ev"><span class="lhead-l" id="lhead-l">Evaluación</span>
+        <div class="seg" role="group" aria-labelledby="lhead-l">${evs.map((e) => `<button class="${String(e) === String(sel) ? 'on' : ''}" data-act="${act}" data-ev="${e}" aria-pressed="${String(e) === String(sel)}">${EVAL_SHORT[e]}${cuenta ? ` <span class="lhead-n">${cuenta(e)}</span>` : ''}</button>`).join('')}</div></div>
+    </div>`;
   }
 
   function listaPruebas() {
@@ -805,8 +815,7 @@
         <button class="${vista === 'materia' ? 'on' : ''}" data-act="pVista" data-v="materia" aria-pressed="${vista === 'materia'}">Por materia</button>
         <button class="${vista === 'grupo' ? 'on' : ''}" data-act="pVista" data-v="grupo" aria-pressed="${vista === 'grupo'}">Por grupo</button></div>`;
     const nav = vista === 'grupo' ? navGrupos('pGrupoNav', g.id)
-      : `<div class="seg wrap" aria-label="Materia">${conGrupos.map((m) => `<button class="${m === marco ? 'on' : ''}" data-act="pMarco" data-id="${esc(m.id)}">${esc(marcoCorto(m) || m.nombre)}</button>`).join('')}${sinGrupo.length ? `<button class="${sin ? 'on' : ''}" data-act="pMarco" data-id="-">Sin grupo (${sinGrupo.length})</button>` : ''}</div>`;
-    const evals = EVALS.map((e) => `<button class="${e === ev ? 'on' : ''}" data-act="pEvalSel" data-ev="${e}">${EVAL_SHORT[e]} <span class="muted">${deEv(e).length}</span></button>`).join('');
+      : `<div class="navg" role="group" aria-label="Materia"><div class="navg-b on"><span class="navg-m">Materia</span><div class="navg-gs">${conGrupos.map((m) => `<button class="navg-g ${m === marco ? 'on' : ''}" data-act="pMarco" data-id="${esc(m.id)}" aria-pressed="${m === marco}">${esc(marcoCorto(m) || m.nombre)}</button>`).join('')}${sinGrupo.length ? `<button class="navg-g ${sin ? 'on' : ''}" data-act="pMarco" data-id="-" aria-pressed="${sin}">Sin grupo (${sinGrupo.length})</button>` : ''}</div></div></div>`;
 
     const ps = deEv(ev).sort(porFecha);
     const donde = vista === 'grupo' ? esc(g.nombre) : sin ? 'sin grupo' : esc(marcoCorto(marco));
@@ -827,7 +836,7 @@
     const avisoSin = vista === 'grupo' && sinGrupo.length ? `<p class="small muted" style="margin-top:10px">${sinGrupo.length === 1 ? 'Hay 1 prueba' : `Hay ${sinGrupo.length} pruebas`} sin ningún grupo. <button class="linkbtn" data-act="verSinGrupo">Verlas</button></p>` : '';
     return `<div class="card">
       <div class="toolbar">${nav}${selVista}</div>
-      <div class="toolbar"><div class="seg" aria-label="Evaluación">${evals}</div></div>
+      ${cabLista(`Pruebas de <b>${donde}</b>`, EVALS, 'pEvalSel', ev, (e) => deEv(e).length)}
       ${!ps.length ? `<p class="muted small" style="margin:4px 0 10px">Todavía no hay pruebas de ${donde} en la ${EVAL_NAME[ev]}.</p>` : ''}
       ${cuerpo}
       ${avisoSin}
@@ -1215,9 +1224,7 @@
           <button class="btn primary" data-act="exportXlsx">Exportar a Excel</button>
         </div>
       </div>
-      <div class="toolbar">
-        <div class="seg">${[...EVALS, 'F'].map((e) => `<button class="${String(e) === String(ev) ? 'on' : ''}" data-act="resEval" data-ev="${e}">${EVAL_SHORT[e]}</button>`).join('')}</div>
-      </div>
+      ${cabLista(`Resultados de <b>${esc(g.nombre)}</b> <span class="muted small">${esc(marcoDeGrupo(g).nombre)}</span>`, [...EVALS, 'F'], 'resEval', ev)}
     </div>
     <h3 class="printonly">${esc(g.nombre)} · ${ev === 'F' ? 'Final' : EVAL_NAME[ev]}</h3>`;
 
