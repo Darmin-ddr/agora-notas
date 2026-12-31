@@ -349,7 +349,7 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
 /* ---------- Contraseña y bloqueo ---------- */
 .lockbtn { order: 2; margin-bottom: 6px; font-size: .95rem; }
 @media (max-width: 560px) { .lockbtn { order: 1; margin-bottom: 0; } }
-body.locked .tabs, body.locked #install-btn { display: none !important; }
+body.locked .tabs, body.locked #install-btn, body.locked #curso-pick { display: none !important; }
 .lockwrap { display: flex; justify-content: center; padding: 6vh 0; }
 .lockcard { width: min(380px, 100%); text-align: center; padding: 28px 24px; }
 .lockcard h2 { margin: 10px 0 4px; color: var(--bleu); }

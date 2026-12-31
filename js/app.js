@@ -2326,7 +2326,7 @@
       if (v == null || Number.isNaN(v) || v < 0) { el.value = fmtIn(S.settings.evalWeights[el.dataset.ev]); return; }
       S.settings.evalWeights[el.dataset.ev] = v; save();
     },
-    curso: (el) => { S.curso = el.value.trim(); save(); },
+    curso: (el) => { S.curso = el.value.trim(); save(); renderCursoPick(); },
     tema: (el) => { if (window.Tema) Tema.set(el.value); },
     importFile: (el) => onImportFile(el),
     importDef: () => renderImportPreview(),
@@ -2739,17 +2739,19 @@
     });
   }
 
-  // Selector de curso en la cabecera (solo si hay cursos cerrados)
+  // Selector de curso en la cabecera
   function renderCursoPick() {
     const el = $('#curso-pick');
     if (!el) return;
     const R = raiz();
-    const arch = (R && R.archivo) || [];
-    el.hidden = !arch.length;
-    if (!arch.length) { el.innerHTML = ''; return; }
-    el.innerHTML = `<select data-ch="cursoSel" aria-label="Curso que estás viendo" title="Curso que estás viendo">
+    // Siempre a la vista (también sin cursos cerrados), para que no sorprenda al cerrar el primero
+    el.hidden = !R;
+    if (!R) { el.innerHTML = ''; return; }
+    const arch = R.archivo || [];
+    el.innerHTML = `<select data-ch="cursoSel" aria-label="Curso que estás viendo" title="${arch.length ? 'Curso que estás viendo' : 'Curso actual. Aquí aparecerán los cursos que cierres'}">
       <option value="" ${ARCH ? '' : 'selected'}>${esc(R.curso || 'Curso actual')}</option>
-      <optgroup label="Cursos cerrados">${arch.slice().reverse().map((a) => `<option value="${esc(a.id)}" ${ARCH && ARCH.id === a.id ? 'selected' : ''}>📁 ${esc(a.nombre)}</option>`).join('')}</optgroup></select>`;
+      <optgroup label="Cursos cerrados">${arch.length ? arch.slice().reverse().map((a) => `<option value="${esc(a.id)}" ${ARCH && ARCH.id === a.id ? 'selected' : ''}>📁 ${esc(a.nombre)}</option>`).join('')
+        : '<option disabled>Todavía ninguno</option>'}</optgroup></select>`;
   }
 
   // Aviso fijo mientras se consulta un curso cerrado

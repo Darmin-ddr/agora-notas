@@ -10,6 +10,7 @@ Historial de cambios de Ágora · notas. La app muestra este mismo archivo en su
 - **Ajustes reordenados** en cinco apartados: *Datos y copias* (copia de seguridad y Excel), *Curso* (su nombre, cerrarlo y los cursos cerrados), *Contraseña*, *Aplicación* (tema, instalar, guía, manual y versión) y **Zona de peligro**.
 - **Borrar todos los datos**, en la *Zona de peligro*: dice exactamente qué se borra, ofrece guardar antes una copia y, como al borrar un repositorio, el botón no se activa hasta que escribes el nombre del curso. Lo mismo al **borrar un curso cerrado** del archivo.
 - **Cerrar el curso** explica antes qué pasa: copia de seguridad, el curso al archivo en solo lectura y un curso nuevo.
+- El **selector de curso** de la cabecera se ve siempre, también antes de cerrar el primer curso («Cursos cerrados: todavía ninguno»), y se oculta con la app bloqueada.
 - **Datos de ejemplo**: solo se pueden cargar con la app vacía. Mientras los usas, un aviso fijo lo recuerda, con un botón para borrarlos y empezar con tus datos.
 
 ## 1.13.0 — 2026-12-31
