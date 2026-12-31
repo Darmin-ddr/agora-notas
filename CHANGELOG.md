@@ -18,6 +18,7 @@ Una interfaz nueva, ordenada según el trabajo de cada día: **Grupos · Pruebas
 - **Ajustes**, solo para la app: *Datos y copias*, *Curso* (su nombre, cerrarlo y los cursos cerrados), *Contraseña*, *Aplicación* (tema, instalar, guía, manual y versión) y **Zona de peligro**.
 - **Borrar todos los datos** dice exactamente qué se borra, ofrece guardar antes una copia y, como al borrar un repositorio, el botón no se activa hasta que escribes el nombre del curso. Lo mismo para **borrar un curso cerrado** del archivo.
 - **Cerrar el curso** explica antes qué pasa: copia de seguridad, el curso al archivo en solo lectura y un curso nuevo.
+- La **ficha del alumno** es más limpia: los criterios salen solo con su código, sus pruebas y su nota. Las descripciones aparecen al pasar el ratón por el código o, todas a la vez, con «Ver la descripción de los criterios».
 - En *Grupos*, el botón **✎ Ficha** de cada alumno se ve como botón, con un **punto azul** si tiene anotaciones.
 - Pulsando el **logo o el nombre** de la app vuelves al inicio: la lista de pruebas del grupo en el que estabas.
 - El **selector de curso** de la cabecera se ve siempre, también antes de cerrar el primer curso, y se oculta con la app bloqueada.
